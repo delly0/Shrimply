@@ -188,8 +188,11 @@ export function DecorationShape({ decoration }: { decoration: Decoration }) {
       transform={`translate(${decoration.x * 10} ${decoration.layer === "front" ? -16 : 0})`}
       data-decoration={decoration.kind}
       data-unlocked={decoration.unlocked}
-      opacity={decoration.unlocked ? 1 : 0.18}
-      style={decoration.unlocked ? undefined : { filter: "grayscale(1)" }}
+      style={{
+        opacity: decoration.unlocked ? 1 : 0.18,
+        filter: decoration.unlocked ? undefined : "grayscale(1)",
+        transition: "opacity 1.2s ease",
+      }}
     >
       <title>
         {decoration.unlocked ? decoration.name : `${decoration.name} — ${decoration.unlockHint}`}

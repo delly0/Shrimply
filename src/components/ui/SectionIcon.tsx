@@ -35,13 +35,6 @@ export function SectionIcon({ name, className }: { name: SectionKey; className?:
           <path d="M8 17c1.5-1.5 6.5-1.5 8 0" />
         </svg>
       );
-    case "quests": // leaf with spark
-      return (
-        <svg {...common}>
-          <path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z" />
-          <path d="M5 19c3-4 6-7 10-9" />
-        </svg>
-      );
     case "notes": // envelope
       return (
         <svg {...common}>

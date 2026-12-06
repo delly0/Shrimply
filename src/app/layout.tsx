@@ -4,6 +4,7 @@ import "@fontsource-variable/figtree";
 import "@fontsource-variable/caveat";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
+import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {
   title: { default: "Shrimply", template: "%s · Shrimply" },
@@ -24,10 +25,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <Nav />
-        <main id="main" className="flex-1 px-4 pt-6 pb-28 md:px-10 md:pt-10 md:pb-10">
-          {children}
-        </main>
+        <Providers>
+          <Nav />
+          <main id="main" className="flex-1 px-4 pt-6 pb-28 md:px-10 md:pt-10 md:pb-10">
+            {children}
+          </main>
+        </Providers>
       </body>
     </html>
   );

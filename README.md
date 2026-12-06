@@ -8,33 +8,36 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 <img src="docs/screenshots/home-mobile.png" alt="Mobile home screen" width="260" />
 
-## Status: Milestone 1: foundation
+## Status
 
-Done:
+**Milestone 1: foundation.** Next.js, TypeScript and Tailwind; the colour and type system; responsive navigation; the shrimp mascot; the home terrarium.
 
-- Next.js (App Router), TypeScript, Tailwind CSS v4
-- Design system: palette, serif/sans/handwriting type, glass surfaces, motion tokens (`src/app/globals.css`)
-- Responsive navigation: side rail on desktop, floating tab bar on mobile
-- The little shrimp: layered SVG mascot with moods (`src/components/world/Shrimp.tsx`)
-- Home terrarium: interactive SVG scene, swimming/hiding shrimp, bubbles, seasonal leaves, locked decorations as ghosts, hotspots that link to sections
-- Reduced-motion support and keyboard-accessible links
-- Section pages are placeholders for later milestones
-- Vitest unit/component tests, Playwright e2e (desktop + mobile), GitHub Actions CI
+**Milestone 2: Adventures.** One section for everything you want to do together. Quests are folded in: any adventure can carry an optional quest level (cosy, curious or bold) that earns more XP.
 
-Not yet: Supabase, auth, the section features themselves.
+- Wishlist, planned and completed states, categories, search and filters
+- Add, edit and remove, with validation and clear errors
+- "Little quest ideas" that prefill the form
+- Marking something done earns XP, can raise the world's level and unlock decorations, and lands on a monthly timeline
+- The home terrarium, progress card and activity feed update as adventures change
+
+<img src="docs/screenshots/adventures-desktop.png" alt="Adventures" width="640" />
+
+Not yet: Supabase, auth, photos, maps, surprise mode, Memories, Little Notes, Collections.
 
 ## Architecture: one seam for data
 
-UI code depends only on `ShrimplyRepository` (`src/lib/data/repository.ts`). Today `getRepository()` returns an in-memory sample implementation with fictional data. A Supabase implementation can later sit beside it, and **demo mode** is just choosing the sample repository at runtime, so the public portfolio demo never touches private data.
+UI code depends only on `ShrimplyRepository` (`src/lib/data/repository.ts`). Adventures are the only stored state. XP, level, unlocked decorations, summaries and activity are all **derived** from them, so nothing can drift out of sync, and a real backend can do the same in one transaction.
+
+Today the repository is an in-memory store. In the browser it persists to `localStorage`, so on the public demo each visitor has a private sandbox and nothing is shared or sent to a server. A Supabase implementation can sit beside it later; demo mode stays as the sample implementation.
 
 ```
-src/lib/data/   types, repository interface, sample data, getRepository()
-src/components/ Nav, ui/, world/ (Shrimp, Terrarium, decorations)
+src/lib/data/   types, rules (validation, XP, levels), repository interface, memory store, sample seed
+src/components/ adventures/, world/ (Shrimp, Terrarium), ui/, Nav
 src/app/        routes
-tests/ e2e/     Vitest, Playwright
+tests/ e2e/     Vitest (rules, store, components), Playwright (desktop + mobile)
 ```
 
-Note: this project uses a Next.js version with Cache Components enabled. Server components avoid reading the clock or randomness; all animation randomness lives in client effects.
+Note: this project uses a Next.js version with Cache Components enabled. Server components avoid reading the clock or randomness; browser-only logic (dates, randomness, storage) lives in client components and event handlers.
 
 ## Develop
 

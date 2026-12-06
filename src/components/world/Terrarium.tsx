@@ -46,6 +46,7 @@ export function Terrarium({ world }: { world: World }) {
 
   // Front-layer unlocked items are where the shrimp likes to tuck itself away.
   const hideSpots = world.decorations.filter((d) => d.unlocked && d.layer === "front");
+  const hideKey = hideSpots.map((d) => d.id).join(",");
 
   useEffect(() => {
     if (reduced) return;
@@ -67,7 +68,7 @@ export function Terrarium({ world }: { world: World }) {
     return () => clearTimeout(timer);
     // hideSpots derives from world; re-running on every render would restart the loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced, world.decorations]);
+  }, [reduced, hideKey]);
 
   useEffect(() => {
     if (!greeting) return;

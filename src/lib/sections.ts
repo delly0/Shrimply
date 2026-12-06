@@ -21,7 +21,7 @@ export const SECTIONS: SectionMeta[] = [
     href: "/adventures",
     label: "Adventures",
     short: "Adventures",
-    description: "Places and plans to look forward to.",
+    description: "Places, plans and little quests to look forward to.",
   },
   {
     key: "memories",
@@ -29,13 +29,6 @@ export const SECTIONS: SectionMeta[] = [
     label: "Memories",
     short: "Memories",
     description: "A scrapbook of the little moments.",
-  },
-  {
-    key: "quests",
-    href: "/quests",
-    label: "Quests",
-    short: "Quests",
-    description: "Gentle things to try together.",
   },
   {
     key: "notes",

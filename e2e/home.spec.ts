@@ -32,9 +32,9 @@ test("the shrimp actually swims", async ({ page }) => {
 
 test("a terrarium hotspot leads to its section", async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("hotspot-quests").click();
-  await expect(page).toHaveURL(/\/quests$/);
-  await expect(page.getByRole("heading", { name: "Quests", level: 1 })).toBeVisible();
+  await page.getByTestId("hotspot-adventures").click();
+  await expect(page).toHaveURL(/\/adventures$/);
+  await expect(page.getByRole("heading", { name: "Adventures", level: 1 })).toBeVisible();
 });
 
 test("every section is reachable from the navigation", async ({ page }) => {
@@ -43,7 +43,6 @@ test("every section is reachable from the navigation", async ({ page }) => {
   for (const [label, path] of [
     ["Adventures", "adventures"],
     ["Memories", "memories"],
-    ["Quests", "quests"],
     ["Notes", "notes"],
     ["Collections", "collections"],
   ] as const) {
