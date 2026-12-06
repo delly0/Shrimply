@@ -54,7 +54,7 @@ export default async function HomePage() {
 
       <section aria-labelledby="wander">
         <h2 id="wander" className="mb-3 text-lg">
-          Wander somewhere
+          Wander about
         </h2>
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-5">
           {summaries.map((s) => {

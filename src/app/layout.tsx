@@ -6,7 +6,7 @@ import "./globals.css";
 import { Nav } from "@/components/Nav";
 
 export const metadata: Metadata = {
-  title: { default: "Somewhere", template: "%s · Somewhere" },
+  title: { default: "Shrimply", template: "%s · Shrimply" },
   description: "A little world of our own.",
 };
 

@@ -1,4 +1,4 @@
-# Somewhere
+# Shrimply
 
 _A little world of our own._
 
@@ -25,7 +25,7 @@ Not yet: Supabase, auth, the section features themselves.
 
 ## Architecture: one seam for data
 
-UI code depends only on `SomewhereRepository` (`src/lib/data/repository.ts`). Today `getRepository()` returns an in-memory sample implementation with fictional data. A Supabase implementation can later sit beside it, and **demo mode** is just choosing the sample repository at runtime, so the public portfolio demo never touches private data.
+UI code depends only on `ShrimplyRepository` (`src/lib/data/repository.ts`). Today `getRepository()` returns an in-memory sample implementation with fictional data. A Supabase implementation can later sit beside it, and **demo mode** is just choosing the sample repository at runtime, so the public portfolio demo never touches private data.
 
 ```
 src/lib/data/   types, repository interface, sample data, getRepository()

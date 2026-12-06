@@ -17,9 +17,9 @@ export function Nav() {
     <>
       {/* Desktop: a quiet side rail */}
       <aside className="border-forest/10 hidden w-64 shrink-0 flex-col gap-8 border-r px-6 py-10 md:flex">
-        <Link href="/" className="group flex items-center gap-3" aria-label="Somewhere, home">
+        <Link href="/" className="group flex items-center gap-3" aria-label="Shrimply, home">
           <Shrimp className="h-9 w-14 transition-transform group-hover:-translate-y-0.5" />
-          <span className="font-serif text-2xl font-medium">Somewhere</span>
+          <span className="font-serif text-2xl font-medium">Shrimply</span>
         </Link>
         <nav aria-label="Main">
           <ul className="flex flex-col gap-1">
@@ -45,7 +45,7 @@ export function Nav() {
           </ul>
         </nav>
         <p className="font-hand text-fern mt-auto text-xl leading-tight">
-          Somewhere to keep our little things.
+          A place to keep our little things.
         </p>
       </aside>
 

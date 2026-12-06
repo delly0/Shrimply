@@ -1,7 +1,7 @@
-import type { SomewhereRepository } from "./repository";
+import type { ShrimplyRepository } from "./repository";
 import { createSampleRepository } from "./sample";
 
-export type { SomewhereRepository } from "./repository";
+export type { ShrimplyRepository } from "./repository";
 export * from "./types";
 
 /**
@@ -10,6 +10,6 @@ export * from "./types";
  * A later milestone will return a Supabase-backed repository here unless
  * NEXT_PUBLIC_DEMO_MODE is set.
  */
-export function getRepository(): SomewhereRepository {
+export function getRepository(): ShrimplyRepository {
   return createSampleRepository();
 }

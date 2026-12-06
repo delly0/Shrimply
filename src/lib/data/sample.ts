@@ -1,4 +1,4 @@
-import type { SomewhereRepository } from "./repository";
+import type { ShrimplyRepository } from "./repository";
 import type { ActivityItem, SectionSummary, World } from "./types";
 
 /** Entirely fictional demo content: safe to show publicly. */
@@ -62,7 +62,7 @@ const activity: ActivityItem[] = [
   { id: "a3", section: "quests", text: "“Try a new coffee shop” was completed", at: "2026-11-29" },
 ];
 
-export function createSampleRepository(): SomewhereRepository {
+export function createSampleRepository(): ShrimplyRepository {
   return {
     mode: "sample",
     async getWorld() {
