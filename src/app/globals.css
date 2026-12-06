@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+/*
+ * Somewhere design tokens.
+ * Palette comes from the project brief (moss, aquatic plants, stone, glass,
+ * terracotta). Neutrals below are derived to stay muted and warm.
+ */
+@theme {
+  /* Brand palette */
+  --color-linen: #e9e6d7; /* Moss Linen — main background */
+  --color-sage: #a7b49a; /* secondary surfaces */
+  --color-fern: #667d64; /* primary accent */
+  --color-forest: #344c3c; /* primary text, strong accents */
+  --color-water: #b7c9b1; /* soft highlights */
+  --color-terracotta: #b88d77; /* warm decorative accents */
+
+  /* Neutrals */
+  --color-ivory: #f3f0e4;
+  --color-stone: #b9b5a4;
+  --color-mist: #8d9a8e; /* soft grey-green */
+  --color-bark: #6b5645; /* natural brown */
+  --color-shrimp: #e2a58c; /* translucent coral for the mascot */
+  --color-shrimp-deep: #c47a5f;
+
+  /* Fonts (loaded via @fontsource in the root layout) */
+  --font-serif: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-hand: "Caveat Variable", cursive;
+
+  --radius-pebble: 1.75rem;
+  --shadow-glass: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 12px 32px -12px rgb(52 76 60 / 0.35);
+
+  --animate-drift: drift 9s ease-in-out infinite;
+  --animate-sway: sway 6s ease-in-out infinite;
+
+  @keyframes drift {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes sway {
+    0%,
+    100% {
+      transform: rotate(-2.5deg);
+    }
+    50% {
+      transform: rotate(2.5deg);
+    }
+  }
+}
+
+html {
+  background: var(--color-linen);
+  color: var(--color-forest);
+}
+
+body {
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+  /* Soft natural light: a faint glow from the top left, no hard edges. */
+  background:
+    radial-gradient(60rem 40rem at 10% -10%, rgb(255 255 255 / 0.45), transparent 60%),
+    radial-gradient(50rem 40rem at 100% 100%, rgb(183 201 177 / 0.45), transparent 60%),
+    var(--color-linen);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: var(--color-water);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-fern);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@theme {
+  --animate-rise: rise 11s linear infinite;
+  --animate-fall: fall 16s linear infinite;
+  --animate-pulse-soft: pulse-soft 3.2s ease-in-out infinite;
+
+  @keyframes rise {
+    0% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+    15% {
+      opacity: 0.75;
+    }
+    100% {
+      transform: translateY(-420px);
+      opacity: 0;
+    }
+  }
+  @keyframes fall {
+    0% {
+      transform: translate(0, -20px) rotate(0deg);
+      opacity: 0;
+    }
+    10% {
+      opacity: 0.8;
+    }
+    100% {
+      transform: translate(40px, 380px) rotate(200deg);
+      opacity: 0;
+    }
+  }
+  @keyframes pulse-soft {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgb(243 240 228 / 0.55);
+    }
+    50% {
+      box-shadow: 0 0 0 9px rgb(243 240 228 / 0);
+    }
+  }
+}
