@@ -15,6 +15,8 @@ interface ToastItem {
   title: string;
   body?: string;
   icon?: ReactNode;
+  /** One optional follow-up, e.g. "Keep a memory". Dismisses the toast when used. */
+  action?: { label: string; onClick: () => void };
 }
 
 const ToastContext = createContext<(t: Omit<ToastItem, "id">) => void>(() => {});
@@ -67,6 +69,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div className="flex-1">
               <p className="font-medium">{t.title}</p>
               {t.body && <p className="text-ivory/80 mt-0.5 text-sm">{t.body}</p>}
+              {t.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    t.action?.onClick();
+                    dismiss(t.id);
+                  }}
+                  className="border-ivory/40 hover:bg-ivory/10 mt-2 rounded-full border px-3 py-1 text-sm"
+                >
+                  {t.action.label}
+                </button>
+              )}
             </div>
             <button
               type="button"

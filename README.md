@@ -22,17 +22,28 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 <img src="docs/screenshots/adventures-desktop.png" alt="Adventures" width="640" />
 
-Not yet: Supabase, auth, photos, maps, surprise mode, Memories, Little Notes, Collections.
+**Milestone 3: Memories.** A personal scrapbook rather than a photo grid.
+
+- Tilted polaroid cards with captions, dates, locations, longer journal entries, tags and up to four photos
+- Photo-less memories get a small illustration, so every card feels finished
+- Themed albums (create, filter, delete without losing memories), tag chips and search
+- Scrapbook and month-by-month timeline views, plus a detail view with a photo strip
+- Linked to adventures: "Keep a memory" after marking something done, from a completed card, or from the timeline, prefilled from the adventure
+- Photos are shrunk in the browser and stay in that visitor's local storage; the app says so if storage is full
+
+<img src="docs/screenshots/memories-desktop.png" alt="Memories scrapbook" width="640" />
+
+Not yet: Supabase, auth, real photo uploads, maps, surprise mode, Little Notes, Collections.
 
 ## Architecture: one seam for data
 
-UI code depends only on `ShrimplyRepository` (`src/lib/data/repository.ts`). Adventures are the only stored state. XP, level, unlocked decorations, summaries and activity are all **derived** from them, so nothing can drift out of sync, and a real backend can do the same in one transaction.
+UI code depends only on `ShrimplyRepository` (`src/lib/data/repository.ts`). Adventures, memories and albums are the only stored state. XP, level, unlocked decorations, summaries and activity are all **derived** from them, so nothing can drift out of sync, and a real backend can do the same in one transaction.
 
 Today the repository is an in-memory store. In the browser it persists to `localStorage`, so on the public demo each visitor has a private sandbox and nothing is shared or sent to a server. A Supabase implementation can sit beside it later; demo mode stays as the sample implementation.
 
 ```
 src/lib/data/   types, rules (validation, XP, levels), repository interface, memory store, sample seed
-src/components/ adventures/, world/ (Shrimp, Terrarium), ui/, Nav
+src/components/ adventures/, memories/, world/ (Shrimp, Terrarium), ui/, Nav
 src/app/        routes
 tests/ e2e/     Vitest (rules, store, components), Playwright (desktop + mobile)
 ```

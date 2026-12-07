@@ -108,3 +108,41 @@ export interface CompletionResult {
   /** Decorations that appeared in the world because of this completion. */
   unlocked: Decoration[];
 }
+
+/* ----------------------------- Memories ----------------------------- */
+
+/** Little botanical illustrations used when a memory has no photo (and in demo data). */
+export type ArtKey = "fern" | "shell" | "mug" | "moon" | "jar" | "leaf" | "pot" | "sun";
+
+export interface MemoryInput {
+  title: string;
+  /** A short line, shown on the card in handwriting. */
+  caption: string;
+  /** A longer journal entry. */
+  body: string;
+  /** YYYY-MM-DD, when it happened. */
+  date: string;
+  location: string;
+  /** Lower-case, no '#', at most 8. */
+  tags: string[];
+  albumId: string | null;
+  /** The completed adventure this memory belongs to, if any. */
+  adventureId: string | null;
+  /** Resized images as data URLs. Real storage arrives with the backend. */
+  photos: string[];
+  art: ArtKey | null;
+}
+
+export interface Memory extends MemoryInput {
+  id: string;
+  createdAt: string;
+}
+
+export interface AlbumInput {
+  name: string;
+  description: string;
+}
+
+export interface Album extends AlbumInput {
+  id: string;
+}

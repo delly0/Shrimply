@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { categoryLabel } from "@/lib/data/adventures";
 import { QUEST_LEVELS } from "@/lib/data/adventures";
 import type { Adventure } from "@/lib/data/types";
@@ -7,6 +8,8 @@ import { btnGhost, btnPrimary, btnQuiet } from "@/components/ui/styles";
 interface Props {
   adventure: Adventure;
   busy: boolean;
+  /** Id of a memory already kept for this adventure, if any. */
+  memoryId?: string;
   onComplete: (a: Adventure) => void;
   onPlan: (a: Adventure) => void;
   onEdit: (a: Adventure) => void;
@@ -15,7 +18,15 @@ interface Props {
 
 const pill = "rounded-full px-2.5 py-0.5 text-xs";
 
-export function AdventureCard({ adventure: a, busy, onComplete, onPlan, onEdit, onDelete }: Props) {
+export function AdventureCard({
+  adventure: a,
+  busy,
+  memoryId,
+  onComplete,
+  onPlan,
+  onEdit,
+  onDelete,
+}: Props) {
   const quest = QUEST_LEVELS.find((q) => q.key === a.questLevel);
   const done = a.status === "completed";
   const hasMore = Boolean(a.notes || a.link);
@@ -85,6 +96,15 @@ export function AdventureCard({ adventure: a, busy, onComplete, onPlan, onEdit, 
           >
             Mark done
           </button>
+        )}
+        {done && (
+          <Link
+            href={memoryId ? `/memories?open=${memoryId}` : `/memories?from=${a.id}`}
+            className={memoryId ? btnGhost : btnPrimary}
+            aria-label={`${memoryId ? "See the memory of" : "Keep a memory of"} “${a.title}”`}
+          >
+            {memoryId ? "See memory" : "Keep a memory"}
+          </Link>
         )}
         {a.status === "wishlist" && (
           <button

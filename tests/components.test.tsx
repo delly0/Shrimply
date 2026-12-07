@@ -6,6 +6,7 @@ import { Shrimp } from "@/components/world/Shrimp";
 import { Terrarium } from "@/components/world/Terrarium";
 import { ProgressCard } from "@/components/world/ProgressCard";
 import { HomeView } from "@/components/world/HomeView";
+import { MemoriesView } from "@/components/memories/MemoriesView";
 import { AdventuresView } from "@/components/adventures/AdventuresView";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Nav } from "@/components/Nav";
@@ -14,7 +15,13 @@ import { createSampleRepository } from "@/lib/data/sample";
 import { SECTIONS } from "@/lib/sections";
 
 let pathname = "/";
-vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
+let search = "";
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({ replace, push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(search),
+}));
 
 function renderWithRepo(ui: ReactNode) {
   const repo = createSampleRepository();
@@ -274,5 +281,52 @@ describe("AdventuresView", () => {
     await user.click(await screen.findByRole("button", { name: "Reset demo data" }));
     await user.click(screen.getByRole("button", { name: "Yes, reset everything" }));
     expect(await screen.findByText("Ramen night")).toBeInTheDocument();
+  });
+});
+
+describe("MemoriesView", () => {
+  it("shows seeded memories and filters by album and search", async () => {
+    const user = userEvent.setup();
+    renderWithRepo(<MemoriesView />);
+    expect(
+      await screen.findByRole("button", { name: /Open memory: Picnic by the river/ }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId("memory-card")).toHaveLength(8);
+
+    await user.click(screen.getByRole("button", { name: /^Firsts/ }));
+    expect(screen.getAllByTestId("memory-card")).toHaveLength(2);
+
+    await user.click(screen.getByRole("button", { name: /^All memories/ }));
+    await user.type(screen.getByRole("searchbox", { name: "Search memories" }), "dumplings");
+    expect(screen.getAllByTestId("memory-card")).toHaveLength(1);
+  });
+
+  it("validates, then keeps a new memory", async () => {
+    const user = userEvent.setup();
+    const { repo } = renderWithRepo(<MemoriesView />);
+    await screen.findAllByTestId("memory-card");
+    await user.click(screen.getByRole("button", { name: "Keep a memory" }));
+    const dialog = screen.getByRole("dialog", { name: "Keep a memory" });
+    await user.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    expect(await within(dialog).findByText("Give this memory a name")).toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText("What happened?"), "Lantern walk");
+    await user.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    expect(
+      await screen.findByRole("button", { name: /Open memory: Lantern walk/ }),
+    ).toBeInTheDocument();
+    expect((await repo.listMemories()).some((m) => m.title === "Lantern walk")).toBe(true);
+  });
+
+  it("opens the prefilled form from an adventure link", async () => {
+    search = "from=a1";
+    try {
+      renderWithRepo(<MemoriesView />);
+      const dialog = await screen.findByRole("dialog", { name: "Keep a memory" });
+      expect(within(dialog).getByLabelText("What happened?")).toHaveValue("Picnic by the river");
+      expect(replace).toHaveBeenCalledWith("/memories");
+    } finally {
+      search = "";
+    }
   });
 });

@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState } from "react";
 import { CATEGORIES, QUEST_LEVELS, STATUSES, xpFor } from "@/lib/data/adventures";
 import { ValidationError } from "@/lib/data/errors";
 import type { AdventureInput, AdventureStatus, QuestLevel } from "@/lib/data/types";
+import { Field } from "@/components/ui/Field";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui/styles";
 
 interface Props {
@@ -13,35 +14,6 @@ interface Props {
   isCompleted: boolean;
   onSubmit: (input: AdventureInput) => Promise<void>;
   onCancel: () => void;
-}
-
-function Field({
-  label,
-  error,
-  hint,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  error?: string;
-  hint?: string;
-  htmlFor: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={htmlFor} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-      {hint && !error && <p className="text-forest/60 text-xs">{hint}</p>}
-      {error && (
-        <p id={`${htmlFor}-error`} className="text-bark text-xs font-medium">
-          {error}
-        </p>
-      )}
-    </div>
-  );
 }
 
 export function AdventureForm({ initial, submitLabel, isCompleted, onSubmit, onCancel }: Props) {

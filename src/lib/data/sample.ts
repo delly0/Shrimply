@@ -1,7 +1,7 @@
 import { createMemoryRepository, type DecorationSeed, type StorageLike } from "./memory";
 import type { DemoRepository } from "./repository";
 import type { StoredAdventure } from "./adventures";
-import type { ActivityItem, Hotspot, SectionSummary } from "./types";
+import type { ActivityItem, Album, Hotspot, Memory, SectionSummary } from "./types";
 
 /** Entirely fictional demo content: safe to show publicly. */
 
@@ -147,15 +147,123 @@ const adventures: StoredAdventure[] = [
   },
 ];
 
+const albums: Album[] = [
+  { id: "al1", name: "Little trips", description: "Days out and short escapes." },
+  { id: "al2", name: "Home days", description: "Slow days, tea and blankets." },
+  { id: "al3", name: "Firsts", description: "The first time for all sorts of things." },
+];
+
+const memory = (
+  m: Partial<Memory> & Pick<Memory, "id" | "title" | "date" | "caption" | "art">,
+): Memory => ({
+  body: "",
+  location: "",
+  tags: [],
+  albumId: null,
+  adventureId: null,
+  photos: [],
+  createdAt: `${m.date}T09:00:00.000Z`,
+  ...m,
+});
+
+const memories: Memory[] = [
+  memory({
+    id: "m1",
+    title: "Picnic by the river",
+    date: "2026-12-02",
+    caption: "No phones. Ants, though.",
+    art: "leaf",
+    location: "Riverside gardens",
+    tags: ["picnic", "river"],
+    albumId: "al1",
+    adventureId: "a1",
+    body: "We found a spot under the big fig tree and stayed until the light went gold. The sandwiches were squashed and perfect. Next time: a bigger blanket, and something for the ants.",
+  }),
+  memory({
+    id: "m2",
+    title: "A very good flat white",
+    date: "2026-11-29",
+    caption: "Found the new favourite.",
+    art: "mug",
+    location: "The Little Roastery",
+    tags: ["coffee"],
+    albumId: "al1",
+    adventureId: "a2",
+    body: "Tiny place, six stools, the kind of barista who remembers your order by the second visit. We sat in the window and watched the rain not quite arrive.",
+  }),
+  memory({
+    id: "m3",
+    title: "Ugly dumplings",
+    date: "2026-11-20",
+    caption: "Delicious. Do not look at them.",
+    art: "pot",
+    tags: ["cooking", "home"],
+    albumId: "al2",
+    adventureId: "a3",
+    body: "Folding dumplings turned out to be a skill. Ours looked like small, confused clouds. They tasted wonderful anyway, and we ate far too many.",
+  }),
+  memory({
+    id: "m4",
+    title: "Glasshouse day",
+    date: "2026-11-08",
+    caption: "So many ferns.",
+    art: "fern",
+    location: "City Botanic Gardens",
+    tags: ["plants", "gardens"],
+    albumId: "al1",
+    adventureId: "a4",
+    body: "The fern house was warm and dripping and smelled like rain. We took notes on terrarium ideas and then forgot to leave.",
+  }),
+  memory({
+    id: "m5",
+    title: "Our first wobbly bowl",
+    date: "2026-10-25",
+    caption: "Slightly lopsided, entirely ours.",
+    art: "jar",
+    tags: ["pottery", "first"],
+    albumId: "al3",
+    body: "Clay everywhere. Mine collapsed twice. The finished bowl leans a little to the left, which we have decided is its personality.",
+  }),
+  memory({
+    id: "m6",
+    title: "Rainy Sunday",
+    date: "2026-10-18",
+    caption: "A blanket fort and a very long film.",
+    art: "moon",
+    tags: ["cosy", "rainy-day"],
+    albumId: "al2",
+    body: "The kind of day you don't plan, and remember most. Tea, blankets, and a film neither of us finished.",
+  }),
+  memory({
+    id: "m7",
+    title: "Sunrise from the hill",
+    date: "2026-10-12",
+    caption: "Worth the alarm.",
+    art: "sun",
+    location: "Mount Coot-tha lookout",
+    tags: ["sunrise", "walk"],
+    albumId: "al1",
+    adventureId: "a6",
+  }),
+  memory({
+    id: "m8",
+    title: "Tiny new shrimp",
+    date: "2026-10-04",
+    caption: "Smaller than a grain of rice.",
+    art: "shell",
+    tags: ["shrimp", "tank"],
+    albumId: "al3",
+    body: "Spotted three of them clinging to the moss. We pretended not to hover for the rest of the evening.",
+  }),
+];
+
 const otherSummaries: SectionSummary[] = [
-  { key: "memories", count: 12, blurb: "12 little moments kept" },
   { key: "notes", count: 1, blurb: "1 note waiting for you" },
   { key: "collections", count: 5, blurb: "5 collections growing" },
 ];
 
 const otherActivity: ActivityItem[] = [
   { id: "n1", section: "notes", text: "A new little note was tucked away", at: "2026-12-04" },
-  { id: "m1", section: "memories", text: "A picnic by the river was remembered", at: "2026-12-02" },
 ];
 
 /**
@@ -170,6 +278,8 @@ export function createSampleRepository(storage?: StorageLike): DemoRepository {
     decorations,
     hotspots,
     adventures,
+    memories,
+    albums,
     otherSummaries,
     otherActivity,
     storage,

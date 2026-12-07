@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useRepoQuery, useRepository } from "@/lib/data/client";
 import {
   CATEGORIES,
@@ -55,7 +56,15 @@ const EMPTY_COPY: Record<StatusFilter, string> = {
 export function AdventuresView() {
   const repo = useRepository();
   const toast = useToast();
+  const router = useRouter();
   const { data, error, loading } = useRepoQuery((r) => r.listAdventures());
+  const memQ = useRepoQuery((r) => r.listMemories());
+  const memoryIds = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const m of memQ.data ?? [])
+      if (m.adventureId && !map[m.adventureId]) map[m.adventureId] = m.id;
+    return map;
+  }, [memQ.data]);
   const [status, setStatus] = useState<StatusFilter>("all");
   const [category, setCategory] = useState<AdventureCategory | "all">("all");
   const [query, setQuery] = useState("");
@@ -133,6 +142,7 @@ export function AdventuresView() {
         title: `+${res.xpGained} XP · “${a.title}” is done`,
         body: bits.join(" ") || "Another little memory made.",
         icon: <Shrimp mood="happy" className="h-7 w-11 shrink-0" />,
+        action: { label: "Keep a memory", onClick: () => router.push(`/memories?from=${a.id}`) },
       });
     } catch {
       toast({
@@ -247,7 +257,7 @@ export function AdventuresView() {
       {!loading &&
         visible.length > 0 &&
         (status === "completed" ? (
-          <Timeline items={visible} />
+          <Timeline items={visible} memoryIds={memoryIds} />
         ) : (
           <ul className="grid gap-4 md:grid-cols-2">
             {visible.map((a) => (
@@ -256,6 +266,7 @@ export function AdventuresView() {
                   <AdventureCard
                     adventure={a}
                     busy={busyId === a.id}
+                    memoryId={memoryIds[a.id]}
                     onComplete={complete}
                     onPlan={(x) => openEdit(x, { status: "planned" })}
                     onEdit={(x) => openEdit(x)}

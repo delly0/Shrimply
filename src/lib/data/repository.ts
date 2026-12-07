@@ -2,7 +2,11 @@ import type {
   ActivityItem,
   Adventure,
   AdventureInput,
+  Album,
+  AlbumInput,
   CompletionResult,
+  Memory,
+  MemoryInput,
   SectionSummary,
   World,
 } from "./types";
@@ -34,12 +38,25 @@ export interface ShrimplyRepository {
   /** Marks an adventure done and returns what it earned. Idempotent. */
   completeAdventure(id: string, completedOn: string): Promise<CompletionResult>;
 
+  /** Newest first. */
+  listMemories(): Promise<Memory[]>;
+  /** Throws ValidationError for bad input (including unknown album/adventure links). */
+  createMemory(input: MemoryInput): Promise<Memory>;
+  updateMemory(id: string, patch: Partial<MemoryInput>): Promise<Memory>;
+  deleteMemory(id: string): Promise<void>;
+  listAlbums(): Promise<Album[]>;
+  createAlbum(input: AlbumInput): Promise<Album>;
+  /** Memories in the album are kept; they just leave it. */
+  deleteAlbum(id: string): Promise<void>;
+
   /** Called after any change (including from another tab). Returns an unsubscribe. */
   subscribe(listener: () => void): () => void;
 }
 
 /** A repository that can also be reset and re-read; used for demo mode. */
 export interface DemoRepository extends ShrimplyRepository {
+  /** True if the last attempt to save to browser storage failed (e.g. storage full). */
+  readonly saveFailed: boolean;
   reloadFromStorage(): void;
   resetToSeed(): void;
 }
