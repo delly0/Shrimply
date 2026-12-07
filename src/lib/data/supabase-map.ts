@@ -35,6 +35,7 @@ export interface MemoryRow {
   art: ArtKey | null;
   keepsake: DecorationKind | null;
   created_at: string;
+  created_by?: string | null;
 }
 
 export const toAdventure = (r: AdventureRow): Adventure => ({
@@ -83,6 +84,7 @@ export const toMemory = (r: MemoryRow, urls: ReadonlyMap<string, string>): Memor
   art: r.art,
   keepsake: r.keepsake,
   createdAt: r.created_at,
+  createdBy: r.created_by ?? null,
 });
 
 /** Decodes a `data:image/...;base64,` URL (as made by the photo resizer) for upload. */

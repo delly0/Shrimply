@@ -24,7 +24,7 @@ import {
 import type { Memory } from "./types";
 
 const BUCKET = "photos";
-const TABLES = ["adventures", "albums", "memories"] as const;
+const TABLES = ["adventures", "albums", "memories", "world_members"] as const;
 const PLACEHOLDER_PHOTO = "data:image/jpeg;base64,";
 
 type Result<T> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
@@ -42,6 +42,7 @@ async function must<T>(q: Result<T>): Promise<T> {
 export function createSupabaseRepository(
   client: SupabaseClient,
   worldId: string,
+  userId: string | null = null,
 ): ShrimplyRepository {
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((l) => l());
@@ -236,6 +237,19 @@ export function createSupabaseRepository(
     },
 
     /* ------------------------------ memories ------------------------------ */
+
+    async listMembers() {
+      const rows = await must<{ user_id: string; display_name: string | null }[]>(
+        client.from("world_members").select("user_id, display_name").eq("world_id", worldId),
+      );
+      return rows
+        .map((r) => ({
+          userId: r.user_id,
+          isMe: r.user_id === userId,
+          name: r.display_name?.trim() || (r.user_id === userId ? "You" : "Your partner"),
+        }))
+        .sort((a, b) => Number(b.isMe) - Number(a.isMe));
+    },
 
     async listMemories() {
       return loadMemories();

@@ -34,7 +34,7 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 **Milestone 3b: memories grow the terrarium.** There are no points. Every kept memory adds a keepsake to the home terrarium (an object picked from its artwork, or chosen by you), and a memory with a photo grows a bigger one. Keepsakes link back to their memory, and the home card gently notes how many memories are still waiting for a photo.
 
-**Milestone 4: shared accounts.** Sign in, start or join a world with an invite code, and share everything live. Photos are stored privately per world.
+**Milestone 4: shared accounts.** Sign in, start or join a world with an invite code, choose a display name, and share everything live; memories show who kept them. Photos are stored privately per world.
 
 Not yet: password reset, photo prompts, maps, surprise mode, Little Notes, Collections.
 

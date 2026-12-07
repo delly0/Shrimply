@@ -30,7 +30,12 @@ const DEFAULTS: Record<string, () => Row> = {
 
 /** A tiny in-memory stand-in for the parts of supabase-js the repository uses. */
 export function createFakeSupabase() {
-  const tables: Record<string, Row[]> = { adventures: [], albums: [], memories: [] };
+  const tables: Record<string, Row[]> = {
+    adventures: [],
+    albums: [],
+    memories: [],
+    world_members: [],
+  };
   const files = new Map<string, Blob>();
   const handlers: (() => void)[] = [];
   let tick = 0;

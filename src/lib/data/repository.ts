@@ -4,6 +4,7 @@ import type {
   AdventureInput,
   Album,
   AlbumInput,
+  Member,
   Memory,
   MemoryInput,
   SectionSummary,
@@ -36,6 +37,9 @@ export interface ShrimplyRepository {
   deleteAdventure(id: string): Promise<void>;
   /** Marks an adventure done. Idempotent. */
   completeAdventure(id: string, completedOn: string): Promise<Adventure>;
+
+  /** The people in this world. Empty when data is kept on this device only. */
+  listMembers(): Promise<Member[]>;
 
   /** Newest first. */
   listMemories(): Promise<Memory[]>;

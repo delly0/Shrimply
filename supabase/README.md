@@ -12,7 +12,13 @@ This creates the worlds, members, adventures, albums and memories tables, a priv
 storage bucket, the invite functions, and the row-level security rules that keep each world
 private to its two people.
 
-## 2. Check the sign-in settings
+## 2. Add display names (second paste)
+
+Open the SQL editor again, paste everything in `supabase/migrations/0002_display_names.sql`,
+and click **Run**. It's safe to run more than once. This lets each of you choose a name, which
+shows on your home screen and on the memories you keep.
+
+## 3. Check the sign-in settings
 
 In **Authentication**:
 
@@ -20,11 +26,11 @@ In **Authentication**:
 - **Sign In / Providers → Email**: keep **Email** on. If you'd rather skip the confirmation
   email while you try it out, turn **Confirm email** off (you can turn it back on later).
 
-## 3. Use it
+## 4. Use it
 
 1. Open the app and **Create an account**.
-2. Choose **Start our world**. The home screen shows an **invite code**.
-3. Your partner creates their own account, chooses **Join my partner**, and pastes the code.
+2. Choose **Start our world** and pick the name you want to be called. The home screen shows an **invite code**.
+3. Your partner creates their own account, chooses **Join my partner**, pastes the code, and picks their name.
 
 A world holds exactly two people. After that, memories, adventures, albums and photos are
 shared, and changes appear for both of you.

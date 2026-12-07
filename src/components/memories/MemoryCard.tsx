@@ -9,7 +9,16 @@ export function tiltFor(id: string): number {
   return ((sum % 7) - 3) * 0.7; // -2.1° … 2.1°
 }
 
-export function MemoryCard({ memory: m, onOpen }: { memory: Memory; onOpen: (m: Memory) => void }) {
+export function MemoryCard({
+  memory: m,
+  keptBy,
+  onOpen,
+}: {
+  memory: Memory;
+  /** Who kept it, when the world has more than one person. */
+  keptBy?: string;
+  onOpen: (m: Memory) => void;
+}) {
   return (
     <button
       type="button"
@@ -35,6 +44,7 @@ export function MemoryCard({ memory: m, onOpen }: { memory: Memory; onOpen: (m: 
           <span>{formatDayLong(m.date)}</span>
           {m.location && <span>· {m.location}</span>}
           {m.photos.length > 1 && <span>· {m.photos.length} photos</span>}
+          {keptBy && <span data-testid="kept-by">· Kept by {keptBy}</span>}
         </span>
       </span>
     </button>

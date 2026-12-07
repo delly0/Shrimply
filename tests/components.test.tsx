@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Shrimp } from "@/components/world/Shrimp";
 import { Terrarium } from "@/components/world/Terrarium";
@@ -314,6 +314,39 @@ describe("MemoriesView", () => {
       await screen.findByRole("button", { name: /Open memory: Lantern walk/ }),
     ).toBeInTheDocument();
     expect((await repo.listMemories()).some((m) => m.title === "Lantern walk")).toBe(true);
+  });
+
+  it("shows who kept each memory when the world has two people", async () => {
+    const base = createFixtureRepository();
+    const memories = (await base.listMemories()).map((m, i) => ({
+      ...m,
+      createdBy: i % 2 ? "u2" : "u1",
+    }));
+    const repo = {
+      ...base,
+      listMemories: async () => memories,
+      listMembers: async () => [
+        { userId: "u1", name: "Del", isMe: true },
+        { userId: "u2", name: "Ben", isMe: false },
+      ],
+    } as typeof base;
+    render(
+      <RepositoryProvider repository={repo}>
+        <ToastProvider>
+          <MemoriesView />
+        </ToastProvider>
+      </RepositoryProvider>,
+    );
+    await screen.findAllByTestId("memory-card");
+    await waitFor(() => expect(screen.getAllByTestId("kept-by")).toHaveLength(8));
+    expect(screen.getAllByText(/Kept by Del/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Kept by Ben/).length).toBeGreaterThan(0);
+  });
+
+  it("says nothing about who kept memories on a single device", async () => {
+    renderWithRepo(<MemoriesView />);
+    await screen.findAllByTestId("memory-card");
+    expect(screen.queryByTestId("kept-by")).toBeNull();
   });
 
   it("opens the prefilled form from an adventure link", async () => {

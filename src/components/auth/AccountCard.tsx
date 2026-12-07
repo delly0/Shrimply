@@ -2,16 +2,22 @@
 
 import { useState } from "react";
 import { Glass } from "@/components/ui/Glass";
-import { btnGhost } from "@/components/ui/styles";
+import { btnGhost, inputCls } from "@/components/ui/styles";
+import { MAX_NAME } from "@/lib/supabase/world";
 import { useSession } from "./session";
 
-/** On the home screen: who's signed in, and how to bring your partner in. */
+/** On the home screen: who's here, your name, and how to bring your partner in. */
 export function AccountCard() {
   const session = useSession();
   const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [saving, setSaving] = useState(false);
   if (!session) return null;
-  const { world, email, signOut } = session;
+  const { world, email, signOut, setName } = session;
   const waiting = world.memberCount < 2;
+  const partner = world.members.find((m) => m.userId !== world.myId);
 
   async function copy() {
     try {
@@ -20,6 +26,20 @@ export function AccountCard() {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard blocked: the code is on screen to copy by hand.
+    }
+  }
+
+  async function saveName(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setNameError("");
+    try {
+      await setName(draft);
+      setEditing(false);
+    } catch (err) {
+      setNameError(err instanceof Error ? err.message : "Couldn't save that name.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -34,9 +54,56 @@ export function AccountCard() {
             </code>
           </p>
         ) : (
-          <p>Both of you are in this world, and changes show up for each other.</p>
+          <p>
+            You and <strong>{partner?.name ?? "your partner"}</strong> are in this world, and
+            changes show up for each other.
+          </p>
         )}
-        <p className="text-forest/60 mt-1">Signed in as {email}</p>
+        {editing ? (
+          <form onSubmit={saveName} className="mt-2 flex flex-wrap items-start gap-2" noValidate>
+            <div>
+              <label htmlFor="rename" className="sr-only">
+                Your name
+              </label>
+              <input
+                id="rename"
+                data-autofocus
+                className={`${inputCls} max-w-56`}
+                value={draft}
+                maxLength={MAX_NAME}
+                onChange={(e) => setDraft(e.target.value)}
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? "rename-error" : undefined}
+              />
+              {nameError && (
+                <p id="rename-error" role="alert" className="text-bark mt-1 text-xs font-medium">
+                  {nameError}
+                </p>
+              )}
+            </div>
+            <button type="submit" className={btnGhost} disabled={saving}>
+              Save
+            </button>
+            <button type="button" className={btnGhost} onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <p className="text-forest/60 mt-1">
+            You&apos;re <strong>{world.myName}</strong> · {email}{" "}
+            <button
+              type="button"
+              className="text-fern underline underline-offset-2"
+              onClick={() => {
+                setDraft(world.myName ?? "");
+                setNameError("");
+                setEditing(true);
+              }}
+            >
+              Change name
+            </button>
+          </p>
+        )}
       </div>
       {waiting && (
         <button type="button" className={btnGhost} onClick={copy}>

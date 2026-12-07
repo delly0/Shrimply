@@ -7,6 +7,8 @@ export interface Session {
   email: string;
   world: WorldInfo;
   signOut: () => Promise<void>;
+  /** Changes your display name; returns the cleaned name. */
+  setName: (name: string) => Promise<string>;
 }
 
 const SessionContext = createContext<Session | null>(null);

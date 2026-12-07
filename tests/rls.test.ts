@@ -60,7 +60,9 @@ const createWorld = async (user: string) =>
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(PRELUDE);
-  await db.exec(readFileSync(join(__dirname, "../supabase/migrations/0001_init.sql"), "utf8"));
+  for (const file of ["0001_init.sql", "0002_display_names.sql"]) {
+    await db.exec(readFileSync(join(__dirname, "../supabase/migrations", file), "utf8"));
+  }
   for (const id of [ALICE, BEN, CARA])
     await db.query("insert into auth.users (id) values ($1)", [id]);
 });
@@ -232,5 +234,73 @@ describe("a world's content stays private to its two people", () => {
         "not-a-uuid/m1/c.jpg",
       ]),
     ).rejects.toThrow();
+  });
+});
+
+describe("display names", () => {
+  let world: string;
+  beforeAll(async () => {
+    world = (await as<{ world_id: string }>(ALICE, "select world_id from world_members"))[0]
+      .world_id;
+  });
+
+  it("lets people set their own name, and both see it", async () => {
+    await as(ALICE, "update world_members set display_name = 'Del' where user_id = $1", [ALICE]);
+    await as(BEN, "update world_members set display_name = 'Ben' where user_id = $1", [BEN]);
+    const names = await as<{ user_id: string; display_name: string }>(
+      BEN,
+      "select user_id, display_name from world_members order by display_name",
+    );
+    expect(names.map((n) => n.display_name)).toEqual(["Ben", "Del"]);
+  });
+
+  it("won't let anyone rename their partner", async () => {
+    await as(BEN, "update world_members set display_name = 'Hacked' where user_id = $1", [ALICE]);
+    const [row] = await as<{ display_name: string }>(
+      ALICE,
+      "select display_name from world_members where user_id = $1",
+      [ALICE],
+    );
+    expect(row.display_name).toBe("Del");
+  });
+
+  it("won't let anyone outside the world rename its people", async () => {
+    await as(CARA, "update world_members set display_name = 'Hacked'");
+    const rows = await as<{ display_name: string }>(
+      ALICE,
+      "select display_name from world_members",
+    );
+    expect(rows.map((r) => r.display_name).sort()).toEqual(["Ben", "Del"]);
+  });
+
+  it("won't let a person move themselves into another world or take someone's seat", async () => {
+    const carasWorld = (
+      await as<{ world_id: string }>(CARA, "select world_id from world_members")
+    )[0].world_id;
+    await expect(
+      as(ALICE, "update world_members set world_id = $1 where user_id = $2", [carasWorld, ALICE]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      as(ALICE, "update world_members set user_id = $1 where user_id = $2", [CARA, ALICE]),
+    ).rejects.toThrow(/permission denied/);
+    expect(world).not.toBe(carasWorld);
+  });
+
+  it("keeps names between 1 and 30 characters", async () => {
+    await expect(
+      as(ALICE, "update world_members set display_name = '' where user_id = $1", [ALICE]),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      as(ALICE, "update world_members set display_name = $1 where user_id = $2", [
+        "x".repeat(31),
+        ALICE,
+      ]),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("is safe to run the migration again", async () => {
+    await db.exec(
+      readFileSync(join(__dirname, "../supabase/migrations/0002_display_names.sql"), "utf8"),
+    );
   });
 });

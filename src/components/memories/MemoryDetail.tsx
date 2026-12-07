@@ -12,12 +12,21 @@ interface Props {
   memory: Memory;
   album?: Album;
   adventure?: Adventure;
+  keptBy?: string;
   onClose: () => void;
   onEdit: (m: Memory) => void;
   onDelete: (m: Memory) => void;
 }
 
-export function MemoryDetail({ memory: m, album, adventure, onClose, onEdit, onDelete }: Props) {
+export function MemoryDetail({
+  memory: m,
+  album,
+  adventure,
+  keptBy,
+  onClose,
+  onEdit,
+  onDelete,
+}: Props) {
   const [index, setIndex] = useState(0);
   const photo = m.photos[index];
 
@@ -60,7 +69,9 @@ export function MemoryDetail({ memory: m, album, adventure, onClose, onEdit, onD
         {m.caption && <p className="text-bark font-hand text-2xl leading-tight">{m.caption}</p>}
 
         <p className="text-forest/70 text-sm">
-          {[formatDayLong(m.date), m.location].filter(Boolean).join(" · ")}
+          {[formatDayLong(m.date), m.location, keptBy && `Kept by ${keptBy}`]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
 
         {m.body && <p className="text-forest/90 whitespace-pre-line">{m.body}</p>}

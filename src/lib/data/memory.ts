@@ -225,6 +225,10 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
 
     /* ------------------------------ memories ------------------------------ */
 
+    async listMembers() {
+      return [];
+    },
+
     async listMemories() {
       return clone([...memories].sort(byNewest));
     },

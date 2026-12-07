@@ -5,8 +5,9 @@ import type { Session as AuthSession } from "@supabase/supabase-js";
 import { RepositoryProvider } from "@/lib/data/client";
 import { createSupabaseRepository } from "@/lib/data/supabase";
 import { getSupabase } from "@/lib/supabase/client";
-import { loadWorld, type WorldInfo } from "@/lib/supabase/world";
+import { loadWorld, setDisplayName, type WorldInfo } from "@/lib/supabase/world";
 import { AuthScreen } from "./AuthScreen";
+import { NamePrompt } from "./NamePrompt";
 import { SessionProvider } from "./session";
 import { WorldSetup } from "./WorldSetup";
 
@@ -42,11 +43,11 @@ export function LiveGate({ children }: { children: ReactNode }) {
   const refreshWorld = useCallback(async () => {
     try {
       setLoadError("");
-      setWorld(await loadWorld(client));
+      if (userId) setWorld(await loadWorld(client, userId));
     } catch {
       setLoadError("We couldn't load your world. Check your connection and try again.");
     }
-  }, [client]);
+  }, [client, userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -56,8 +57,8 @@ export function LiveGate({ children }: { children: ReactNode }) {
 
   const worldId = world?.id;
   const repository = useMemo(
-    () => (worldId ? createSupabaseRepository(client, worldId) : null),
-    [client, worldId],
+    () => (worldId && userId ? createSupabaseRepository(client, worldId, userId) : null),
+    [client, worldId, userId],
   );
 
   const signOut = useCallback(async () => {
@@ -87,8 +88,16 @@ export function LiveGate({ children }: { children: ReactNode }) {
       />
     );
 
+  const setName = async (raw: string) => {
+    const name = await setDisplayName(client, auth.user.id, raw);
+    await refreshWorld();
+    return name;
+  };
+
+  if (!world.myName) return <NamePrompt onSave={async (n) => void (await setName(n))} />;
+
   return (
-    <SessionProvider value={{ email: auth.user.email ?? "you", world, signOut }}>
+    <SessionProvider value={{ email: auth.user.email ?? "you", world, signOut, setName }}>
       <RepositoryProvider repository={repository}>{children}</RepositoryProvider>
     </SessionProvider>
   );

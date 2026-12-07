@@ -30,6 +30,7 @@ export function MemoriesView() {
   const memQ = useRepoQuery((r) => r.listMemories());
   const albQ = useRepoQuery((r) => r.listAlbums());
   const advQ = useRepoQuery((r) => r.listAdventures());
+  const memberQ = useRepoQuery((r) => r.listMembers());
 
   const [view, setView] = useState<View>("scrapbook");
   const [albumId, setAlbumId] = useState<string>("all");
@@ -49,6 +50,8 @@ export function MemoriesView() {
   const loading = memQ.loading || albQ.loading || advQ.loading;
   const error = memQ.error || albQ.error || advQ.error;
 
+  const keptBy = (m: Memory) =>
+    m.createdBy ? memberQ.data?.find((p) => p.userId === m.createdBy)?.name : undefined;
   const adventureById = (id: string | null) => adventures.find((a) => a.id === id);
   const albumById = (id: string | null) => albums.find((a) => a.id === id);
 
@@ -335,7 +338,7 @@ export function MemoriesView() {
         <ul className="columns-1 gap-6 sm:columns-2 lg:columns-3" aria-label="Memories">
           {visible.map((m) => (
             <li key={m.id} className="mb-8 break-inside-avoid pt-2">
-              <MemoryCard memory={m} onOpen={(x) => setOpenId(x.id)} />
+              <MemoryCard memory={m} keptBy={keptBy(m)} onOpen={(x) => setOpenId(x.id)} />
             </li>
           ))}
         </ul>
@@ -362,6 +365,7 @@ export function MemoriesView() {
                         <span className="text-forest/60 block text-xs">
                           {formatDay(m.date)}
                           {m.location ? ` · ${m.location}` : ""}
+                          {keptBy(m) ? ` · Kept by ${keptBy(m)}` : ""}
                         </span>
                         <span className="block font-serif text-lg leading-snug">{m.title}</span>
                         {m.caption && (
@@ -388,6 +392,7 @@ export function MemoriesView() {
           memory={openMemory}
           album={albumById(openMemory.albumId)}
           adventure={adventureById(openMemory.adventureId)}
+          keptBy={keptBy(openMemory)}
           onClose={() => setOpenId(null)}
           onEdit={(m) => {
             setEditor({ mode: "edit", id: m.id, initial: memoryToInput(m) });

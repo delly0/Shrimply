@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createWorld, joinWorld, loadWorld } from "@/lib/supabase/world";
+import {
+  cleanDisplayName,
+  createWorld,
+  joinWorld,
+  loadWorld,
+  setDisplayName,
+} from "@/lib/supabase/world";
 import { AuthScreen } from "@/components/auth/AuthScreen";
 import { WorldSetup } from "@/components/auth/WorldSetup";
 import { LiveGate } from "@/components/auth/LiveGate";
@@ -12,15 +18,23 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { createFakeSupabase } from "./fake-supabase";
 
 /* A fake that adds sign-in and the world functions on top of the data fake. */
-type Member = { world_id: string; user_id: string };
-function fakeBackend(opts: { signedIn?: boolean; member?: boolean } = {}) {
+type Member = { world_id: string; user_id: string; display_name: string | null };
+function fakeBackend(
+  opts: { signedIn?: boolean; member?: boolean; named?: boolean; partner?: boolean } = {},
+) {
   const data = createFakeSupabase();
   const listeners = new Set<(e: string, s: unknown) => void>();
   const state = {
     session: opts.signedIn ? { user: { id: "u1", email: "a@b.co" } } : null,
-    members: (opts.member ? [{ world_id: "w1", user_id: "u1" }] : []) as Member[],
+    members: [
+      ...(opts.member
+        ? [{ world_id: "w1", user_id: "u1", display_name: opts.named ? "Del" : null }]
+        : []),
+      ...(opts.partner ? [{ world_id: "w1", user_id: "u2", display_name: "Ben" }] : []),
+    ] as Member[],
     worlds: [{ id: "w1", name: "Our World", invite_code: "abcd1234" }],
     rpcError: null as string | null,
+    updateError: null as string | null,
   };
   const setSession = (session: typeof state.session) => {
     state.session = session;
@@ -28,12 +42,24 @@ function fakeBackend(opts: { signedIn?: boolean; member?: boolean } = {}) {
   };
   const table = (name: string) => {
     const rows = () => (name === "world_members" ? state.members : state.worlds);
+    let patch: Record<string, unknown> | null = null;
     const q = {
       select: () => q,
       eq: () => q,
       limit: () => q,
-      then: (ok: (v: unknown) => unknown) =>
-        Promise.resolve({ data: rows(), error: null }).then(ok),
+      update: (p: Record<string, unknown>) => {
+        patch = p;
+        return q;
+      },
+      then: (ok: (v: unknown) => unknown) => {
+        if (patch) {
+          if (state.updateError)
+            return Promise.resolve({ error: { message: state.updateError } }).then(ok);
+          state.members.filter((m) => m.user_id === "u1").forEach((m) => Object.assign(m, patch));
+          return Promise.resolve({ data: null, error: null }).then(ok);
+        }
+        return Promise.resolve({ data: rows(), error: null }).then(ok);
+      },
     };
     return q;
   };
@@ -45,7 +71,7 @@ function fakeBackend(opts: { signedIn?: boolean; member?: boolean } = {}) {
         : (data.client as SupabaseClient).from(name),
     rpc: vi.fn(async (fn: string) => {
       if (state.rpcError) return { data: null, error: { message: state.rpcError } };
-      state.members = [{ world_id: "w1", user_id: "u1" }];
+      state.members = [{ world_id: "w1", user_id: "u1", display_name: null }];
       return { data: fn === "create_world" ? "w1" : "w1", error: null };
     }),
     auth: {
@@ -88,13 +114,16 @@ beforeEach(() => {
 
 describe("world helpers", () => {
   it("finds the world a person belongs to, or none", async () => {
-    expect(await loadWorld(backend.client)).toBeNull();
+    expect(await loadWorld(backend.client, "u1")).toBeNull();
     backend = fakeBackend({ signedIn: true, member: true });
-    expect(await loadWorld(backend.client)).toEqual({
+    expect(await loadWorld(backend.client, "u1")).toEqual({
       id: "w1",
       name: "Our World",
       inviteCode: "abcd1234",
       memberCount: 1,
+      members: [{ userId: "u1", name: null }],
+      myId: "u1",
+      myName: null,
     });
   });
 
@@ -174,11 +203,20 @@ describe("LiveGate", () => {
 
     expect(await screen.findByRole("heading", { name: /set up your world/i })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start our world" }));
+
+    expect(
+      await screen.findByRole("heading", { name: /what should we call you/i }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "That's me" }));
+    expect(await screen.findByText("Pick a name for yourself")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Your name or nickname/), "  Del  ");
+    await user.click(screen.getByRole("button", { name: "That's me" }));
     expect(await screen.findByText("The app itself")).toBeInTheDocument();
+    expect(backend.state.members[0].display_name).toBe("Del");
   });
 
   it("goes straight to the app for a signed-in member, and back to sign-in on sign out", async () => {
-    backend = fakeBackend({ signedIn: true, member: true });
+    backend = fakeBackend({ signedIn: true, member: true, named: true });
     render(
       <ToastProvider>
         <LiveGate>
@@ -196,12 +234,81 @@ describe("LiveGate", () => {
   });
 });
 
+describe("display names", () => {
+  it("cleans names, and refuses empty or very long ones", () => {
+    expect(cleanDisplayName("  Del   Rose ")).toBe("Del Rose");
+    expect(() => cleanDisplayName("   ")).toThrow(/Pick a name/);
+    expect(() => cleanDisplayName("x".repeat(31))).toThrow(/30 characters/);
+  });
+
+  it("saves a name, and reports database errors", async () => {
+    backend = fakeBackend({ signedIn: true, member: true });
+    expect(await setDisplayName(backend.client, "u1", " Del ")).toBe("Del");
+    expect(backend.state.members[0].display_name).toBe("Del");
+    backend.state.updateError = "permission denied";
+    await expect(setDisplayName(backend.client, "u1", "Del")).rejects.toThrow("permission denied");
+  });
+
+  it("lets someone with a name see their partner's name on the account card", async () => {
+    backend = fakeBackend({ signedIn: true, member: true, named: true, partner: true });
+    render(
+      <ToastProvider>
+        <LiveGate>
+          <AccountCard />
+        </LiveGate>
+      </ToastProvider>,
+    );
+    expect(await screen.findByText("Ben")).toBeInTheDocument();
+    expect(screen.getByText("Del")).toBeInTheDocument();
+    expect(screen.queryByTestId("invite-code")).toBeNull();
+  });
+
+  it("changes your name from the account card", async () => {
+    const user = userEvent.setup();
+    backend = fakeBackend({ signedIn: true, member: true, named: true });
+    render(
+      <ToastProvider>
+        <LiveGate>
+          <AccountCard />
+        </LiveGate>
+      </ToastProvider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Change name" }));
+    await user.clear(screen.getByLabelText("Your name"));
+    await user.type(screen.getByLabelText("Your name"), "Delly");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Delly")).toBeInTheDocument();
+    expect(backend.state.members[0].display_name).toBe("Delly");
+
+    await user.click(screen.getByRole("button", { name: "Change name" }));
+    await user.clear(screen.getByLabelText("Your name"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Pick a name");
+  });
+});
+
 describe("AccountCard", () => {
-  const world = { id: "w", name: "Ours", inviteCode: "abcd1234", memberCount: 2 };
+  const world = {
+    id: "w",
+    name: "Ours",
+    inviteCode: "abcd1234",
+    memberCount: 2,
+    myId: "u1",
+    myName: "Del",
+    members: [
+      { userId: "u1", name: "Del" },
+      { userId: "u2", name: "Ben" },
+    ],
+  };
   const renderCard = (memberCount: number) =>
     render(
       <SessionProvider
-        value={{ email: "a@b.co", world: { ...world, memberCount }, signOut: async () => {} }}
+        value={{
+          email: "a@b.co",
+          world: { ...world, memberCount },
+          signOut: async () => {},
+          setName: async (n) => n,
+        }}
       >
         <AccountCard />
       </SessionProvider>,
@@ -213,12 +320,11 @@ describe("AccountCard", () => {
     unmount();
     renderCard(2);
     expect(screen.queryByTestId("invite-code")).toBeNull();
-    expect(screen.getByText(/Both of you are in this world/)).toBeInTheDocument();
+    expect(screen.getByText("Ben")).toBeInTheDocument();
   });
 
   it("renders nothing when running on-device", () => {
     const { container } = render(<AccountCard />);
     expect(container).toBeEmptyDOMElement();
-    expect(within(container).queryByText(/Signed in/)).toBeNull();
   });
 });

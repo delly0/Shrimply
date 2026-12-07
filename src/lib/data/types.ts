@@ -117,6 +117,16 @@ export interface MemoryInput {
 export interface Memory extends MemoryInput {
   id: string;
   createdAt: string;
+  /** Who kept it (a member's user id). Unknown for memories kept on-device. */
+  createdBy?: string | null;
+}
+
+/** Someone in the world, with the name to show for them. */
+export interface Member {
+  userId: string;
+  /** Their chosen display name, or "You" / "Your partner" until they pick one. */
+  name: string;
+  isMe: boolean;
 }
 
 export interface AlbumInput {

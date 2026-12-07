@@ -15,7 +15,7 @@ let fake: ReturnType<typeof createFakeSupabase>;
 let repo: ReturnType<typeof createSupabaseRepository>;
 beforeEach(() => {
   fake = createFakeSupabase();
-  repo = createSupabaseRepository(fake.client, WORLD);
+  repo = createSupabaseRepository(fake.client, WORLD, "u1");
 });
 
 const adventure = (over = {}) => ({ ...emptyAdventureInput(), title: "Picnic", ...over });
@@ -166,6 +166,37 @@ describe("memories", () => {
     const summaries = await repo.getSectionSummaries();
     expect(summaries.find((s) => s.key === "memories")?.count).toBe(2);
     expect((await repo.getRecentActivity(5))[0].text).toContain("kept as a memory");
+  });
+});
+
+describe("members and who kept what", () => {
+  const people = () =>
+    fake.tables.world_members.push(
+      { world_id: WORLD, user_id: "u1", display_name: "Del" },
+      { world_id: WORLD, user_id: "u2", display_name: null },
+    );
+
+  it("lists people with their chosen names, you first, and kind fallbacks", async () => {
+    people();
+    expect(await repo.listMembers()).toEqual([
+      { userId: "u1", name: "Del", isMe: true },
+      { userId: "u2", name: "Your partner", isMe: false },
+    ]);
+    fake.tables.world_members[0].display_name = null;
+    expect((await repo.listMembers())[0].name).toBe("You");
+  });
+
+  it("carries who kept each memory", async () => {
+    const m = await repo.createMemory(memory());
+    fake.tables.memories[0].created_by = "u2"; // the database fills this in with the signed-in user
+    expect((await repo.listMemories()).find((x) => x.id === m.id)?.createdBy).toBe("u2");
+  });
+
+  it("hears about name changes too", async () => {
+    const listener = vi.fn();
+    repo.subscribe(listener);
+    fake.emitChange();
+    expect(listener).toHaveBeenCalled();
   });
 });
 
