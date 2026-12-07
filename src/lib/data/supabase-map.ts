@@ -1,0 +1,97 @@
+import type { Adventure, Album, DecorationKind, Memory, ArtKey } from "./types";
+
+/** Rows as they sit in Postgres (snake_case). The mapping lives here so it can be tested alone. */
+export interface AdventureRow {
+  id: string;
+  title: string;
+  description: string;
+  category: Adventure["category"];
+  status: Adventure["status"];
+  location: string;
+  link: string;
+  proposed_date: string | null;
+  notes: string;
+  completed_date: string | null;
+  created_at: string;
+}
+
+export interface AlbumRow {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface MemoryRow {
+  id: string;
+  title: string;
+  caption: string;
+  body: string;
+  date: string;
+  location: string;
+  tags: string[];
+  album_id: string | null;
+  adventure_id: string | null;
+  photo_paths: string[];
+  art: ArtKey | null;
+  keepsake: DecorationKind | null;
+  created_at: string;
+}
+
+export const toAdventure = (r: AdventureRow): Adventure => ({
+  id: r.id,
+  title: r.title,
+  description: r.description,
+  category: r.category,
+  status: r.status,
+  location: r.location,
+  link: r.link,
+  proposedDate: r.proposed_date,
+  notes: r.notes,
+  completedDate: r.completed_date,
+  createdAt: r.created_at,
+});
+
+export const adventureValues = (a: Omit<Adventure, "id" | "createdAt" | "completedDate">) => ({
+  title: a.title,
+  description: a.description,
+  category: a.category,
+  status: a.status,
+  location: a.location,
+  link: a.link,
+  proposed_date: a.proposedDate,
+  notes: a.notes,
+});
+
+export const toAlbum = (r: AlbumRow): Album => ({
+  id: r.id,
+  name: r.name,
+  description: r.description,
+});
+
+/** `urls` maps a stored photo path to a link the browser can show. */
+export const toMemory = (r: MemoryRow, urls: ReadonlyMap<string, string>): Memory => ({
+  id: r.id,
+  title: r.title,
+  caption: r.caption,
+  body: r.body,
+  date: r.date,
+  location: r.location,
+  tags: r.tags ?? [],
+  albumId: r.album_id,
+  adventureId: r.adventure_id,
+  photos: (r.photo_paths ?? []).flatMap((p) => (urls.has(p) ? [urls.get(p)!] : [])),
+  art: r.art,
+  keepsake: r.keepsake,
+  createdAt: r.created_at,
+});
+
+/** Decodes a `data:image/...;base64,` URL (as made by the photo resizer) for upload. */
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const match = /^data:(image\/[a-z+.-]+);base64,(.*)$/i.exec(dataUrl);
+  if (!match) throw new Error("That photo isn't in a format we can save.");
+  const bytes = Uint8Array.from(atob(match[2]), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: match[1] });
+}
+
+export const extensionFor = (mime: string) =>
+  mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";

@@ -1,0 +1,95 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { Session as AuthSession } from "@supabase/supabase-js";
+import { RepositoryProvider } from "@/lib/data/client";
+import { createSupabaseRepository } from "@/lib/data/supabase";
+import { getSupabase } from "@/lib/supabase/client";
+import { loadWorld, type WorldInfo } from "@/lib/supabase/world";
+import { AuthScreen } from "./AuthScreen";
+import { SessionProvider } from "./session";
+import { WorldSetup } from "./WorldSetup";
+
+const Quiet = ({ children }: { children: ReactNode }) => (
+  <p className="text-forest/70 py-10 text-center" role="status">
+    {children}
+  </p>
+);
+
+/**
+ * Wraps the app when Supabase is configured: sign in, then make or join a world, then
+ * the app itself runs on that world's shared data.
+ */
+export function LiveGate({ children }: { children: ReactNode }) {
+  const client = getSupabase()!;
+  // undefined = still checking; null = signed out
+  const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined);
+  // undefined = still loading; null = no world yet
+  const [world, setWorld] = useState<WorldInfo | null | undefined>(undefined);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    client.auth.getSession().then(({ data }) => alive && setAuth(data.session));
+    const { data } = client.auth.onAuthStateChange((_event, session) => setAuth(session));
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
+  }, [client]);
+
+  const userId = auth?.user.id;
+  const refreshWorld = useCallback(async () => {
+    try {
+      setLoadError("");
+      setWorld(await loadWorld(client));
+    } catch {
+      setLoadError("We couldn't load your world. Check your connection and try again.");
+    }
+  }, [client]);
+
+  useEffect(() => {
+    if (!userId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data when the person signs in
+    void refreshWorld();
+  }, [userId, refreshWorld]);
+
+  const worldId = world?.id;
+  const repository = useMemo(
+    () => (worldId ? createSupabaseRepository(client, worldId) : null),
+    [client, worldId],
+  );
+
+  const signOut = useCallback(async () => {
+    await client.auth.signOut();
+    setWorld(undefined);
+  }, [client]);
+
+  if (auth === undefined) return <Quiet>Opening our world…</Quiet>;
+  if (auth === null) return <AuthScreen client={client} />;
+  if (loadError)
+    return (
+      <div className="flex flex-col items-center gap-3 py-10 text-center">
+        <p role="alert">{loadError}</p>
+        <button type="button" className="underline" onClick={() => void refreshWorld()}>
+          Try again
+        </button>
+      </div>
+    );
+  if (world === undefined) return <Quiet>Opening our world…</Quiet>;
+  if (world === null || !repository)
+    return (
+      <WorldSetup
+        client={client}
+        email={auth.user.email ?? "you"}
+        onDone={() => void refreshWorld()}
+        onSignOut={() => void signOut()}
+      />
+    );
+
+  return (
+    <SessionProvider value={{ email: auth.user.email ?? "you", world, signOut }}>
+      <RepositoryProvider repository={repository}>{children}</RepositoryProvider>
+    </SessionProvider>
+  );
+}

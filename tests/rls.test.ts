@@ -1,0 +1,236 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+
+/**
+ * Runs the real migration against an embedded Postgres, with just enough of Supabase's
+ * `auth` and `storage` schemas stubbed in. This checks that the SQL is valid and that the
+ * row-level security really keeps each world private.
+ */
+
+const PRELUDE = `
+  create role anon nologin;
+  create role authenticated nologin;
+  create schema auth;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as $$
+    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  $$;
+  grant usage on schema public, auth to anon, authenticated;
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant all on functions to anon, authenticated;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean,
+    file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant all on storage.objects to anon, authenticated;
+  create function storage.foldername(name text) returns text[] language sql immutable as $$
+    select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
+  $$;
+  create publication supabase_realtime;
+`;
+
+const ALICE = "00000000-0000-0000-0000-00000000000a";
+const BEN = "00000000-0000-0000-0000-00000000000b";
+const CARA = "00000000-0000-0000-0000-00000000000c";
+
+let db: PGlite;
+
+/** Runs SQL as a signed-in user (or as anon when `user` is null). */
+async function as<T = Record<string, unknown>>(
+  user: string | null,
+  sql: string,
+  params: unknown[] = [],
+) {
+  await db.exec(`set role ${user ? "authenticated" : "anon"}`);
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [user ?? ""]);
+  try {
+    return (await db.query<T>(sql, params)).rows;
+  } finally {
+    await db.exec("reset role");
+  }
+}
+
+const createWorld = async (user: string) =>
+  (await as<{ create_world: string }>(user, "select create_world('Ours')"))[0].create_world;
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(PRELUDE);
+  await db.exec(readFileSync(join(__dirname, "../supabase/migrations/0001_init.sql"), "utf8"));
+  for (const id of [ALICE, BEN, CARA])
+    await db.query("insert into auth.users (id) values ($1)", [id]);
+});
+
+describe("worlds and invites", () => {
+  let world: string;
+  let code: string;
+
+  it("lets someone create a world and become its member", async () => {
+    world = await createWorld(ALICE);
+    const rows = await as<{ id: string; invite_code: string }>(
+      ALICE,
+      "select id, invite_code from worlds",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].id).toBe(world);
+    code = rows[0].invite_code;
+    expect(code).toMatch(/^[0-9a-f]{8}$/);
+  });
+
+  it("won't create a second world for the same person", async () => {
+    await expect(as(ALICE, "select create_world('Another')")).rejects.toThrow(/already belong/);
+  });
+
+  it("hides the world from people who aren't in it", async () => {
+    expect(await as(BEN, "select * from worlds")).toHaveLength(0);
+    expect(await as(BEN, "select * from world_members")).toHaveLength(0);
+  });
+
+  it("rejects a wrong code, then accepts the right one (any case, with spaces)", async () => {
+    await expect(as(BEN, "select join_world('nope1234')")).rejects.toThrow(/doesn't match/);
+    await as(BEN, "select join_world($1)", [`  ${code.toUpperCase()} `]);
+    expect(await as(BEN, "select * from worlds")).toHaveLength(1);
+    expect(await as(ALICE, "select * from world_members")).toHaveLength(2);
+  });
+
+  it("keeps the world to two people", async () => {
+    await expect(as(CARA, "select join_world($1)", [code])).rejects.toThrow(/already full/);
+  });
+
+  it("needs a signed-in user", async () => {
+    await expect(as(null, "select create_world('x')")).rejects.toThrow();
+    // Signed-out visitors can query, but no policy lets them see a single row.
+    expect(await as(null, "select * from worlds")).toHaveLength(0);
+    expect(await as(null, "select * from memories")).toHaveLength(0);
+    await expect(
+      as(null, "insert into albums (world_id, name) values (gen_random_uuid(), 'x')"),
+    ).rejects.toThrow();
+  });
+});
+
+describe("a world's content stays private to its two people", () => {
+  let world: string;
+  let carasWorld: string;
+  let adventure: string;
+  let album: string;
+
+  beforeAll(async () => {
+    world = (await as<{ world_id: string }>(ALICE, "select world_id from world_members"))[0]
+      .world_id;
+    carasWorld = await createWorld(CARA);
+  });
+
+  it("lets members add and see adventures, albums and memories", async () => {
+    adventure = (
+      await as<{ id: string }>(
+        ALICE,
+        "insert into adventures (world_id, title, status, completed_date) values ($1, 'Picnic', 'completed', '2026-12-01') returning id",
+        [world],
+      )
+    )[0].id;
+    album = (
+      await as<{ id: string }>(
+        ALICE,
+        "insert into albums (world_id, name) values ($1, 'Trips') returning id",
+        [world],
+      )
+    )[0].id;
+    await as(
+      ALICE,
+      "insert into memories (world_id, title, date, album_id, adventure_id, tags, art) values ($1, 'By the river', '2026-12-01', $2, $3, '{picnic}', 'leaf')",
+      [world, album, adventure],
+    );
+    for (const user of [ALICE, BEN]) {
+      expect(await as(user, "select * from memories")).toHaveLength(1);
+      expect(await as(user, "select * from adventures")).toHaveLength(1);
+    }
+  });
+
+  it("hides everything from someone in another world", async () => {
+    expect(await as(CARA, "select * from memories")).toHaveLength(0);
+    expect(await as(CARA, "select * from adventures")).toHaveLength(0);
+    expect(await as(CARA, "select * from albums")).toHaveLength(0);
+  });
+
+  it("stops anyone writing into a world they aren't in", async () => {
+    await expect(
+      as(CARA, "insert into memories (world_id, title, date) values ($1, 'Sneaky', '2026-12-01')", [
+        world,
+      ]),
+    ).rejects.toThrow(/row-level security/);
+    // Updates and deletes simply match nothing.
+    await as(CARA, "update memories set title = 'Hacked'");
+    await as(CARA, "delete from memories");
+    const rows = await as<{ title: string }>(ALICE, "select title from memories");
+    expect(rows.map((r) => r.title)).toEqual(["By the river"]);
+  });
+
+  it("won't let a member file something under another world", async () => {
+    await expect(
+      as(
+        ALICE,
+        "insert into memories (world_id, title, date) values ($1, 'Wrong place', '2026-12-01')",
+        [carasWorld],
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("keeps a memory when its adventure or album is deleted", async () => {
+    await as(BEN, "delete from adventures where id = $1", [adventure]);
+    await as(BEN, "delete from albums where id = $1", [album]);
+    const [m] = await as<{ adventure_id: string | null; album_id: string | null }>(
+      ALICE,
+      "select adventure_id, album_id from memories",
+    );
+    expect(m).toEqual({ adventure_id: null, album_id: null });
+  });
+
+  it("enforces the same limits as the app", async () => {
+    await expect(
+      as(ALICE, "insert into adventures (world_id, title, category) values ($1, 'x', 'nope')", [
+        world,
+      ]),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      as(
+        ALICE,
+        "insert into memories (world_id, title, date, keepsake) values ($1, 'x', '2026-12-01', 'spaceship')",
+        [world],
+      ),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      as(
+        ALICE,
+        "insert into memories (world_id, title, date, photo_paths) values ($1, 'x', '2026-12-01', '{a,b,c,d,e}')",
+        [world],
+      ),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("keeps photos in a private bucket scoped to the world", async () => {
+    const [bucket] = await db
+      .query<{ public: boolean }>("select public from storage.buckets where id = 'photos'")
+      .then((r) => r.rows);
+    expect(bucket.public).toBe(false);
+
+    await as(ALICE, "insert into storage.objects (bucket_id, name) values ('photos', $1)", [
+      `${world}/m1/a.jpg`,
+    ]);
+    expect(await as(BEN, "select * from storage.objects")).toHaveLength(1);
+    expect(await as(CARA, "select * from storage.objects")).toHaveLength(0);
+    await expect(
+      as(CARA, "insert into storage.objects (bucket_id, name) values ('photos', $1)", [
+        `${world}/m1/b.jpg`,
+      ]),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      as(ALICE, "insert into storage.objects (bucket_id, name) values ('photos', $1)", [
+        "not-a-uuid/m1/c.jpg",
+      ]),
+    ).rejects.toThrow();
+  });
+});

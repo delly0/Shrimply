@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRepoQuery, useRepository } from "@/lib/data/client";
+import { isLocal } from "@/lib/data/repository";
 import {
   CATEGORIES,
   IDEAS,
@@ -298,7 +299,7 @@ export function AdventuresView() {
         </section>
       )}
 
-      {repo.mode === "local" && (
+      {isLocal(repo) && (
         <footer className="border-forest/10 text-forest/70 flex flex-wrap items-center gap-3 border-t pt-4 text-sm">
           <span>For now, everything is saved on this device only.</span>
           {confirmReset ? (

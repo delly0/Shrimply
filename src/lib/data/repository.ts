@@ -52,6 +52,11 @@ export interface ShrimplyRepository {
   subscribe(listener: () => void): () => void;
 }
 
+/** True for the on-device repository, which can be cleared and re-read. */
+export function isLocal(repo: ShrimplyRepository): repo is LocalRepository {
+  return "clearAll" in repo;
+}
+
 /** A repository that can also be reset and re-read; used for demo mode. */
 export interface LocalRepository extends ShrimplyRepository {
   /** True if the last attempt to save to browser storage failed (e.g. storage full). */

@@ -34,19 +34,24 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 **Milestone 3b: memories grow the terrarium.** There are no points. Every kept memory adds a keepsake to the home terrarium (an object picked from its artwork, or chosen by you), and a memory with a photo grows a bigger one. Keepsakes link back to their memory, and the home card gently notes how many memories are still waiting for a photo.
 
-Not yet: Supabase, auth, real photo uploads, maps, surprise mode, Little Notes, Collections.
+**Milestone 4: shared accounts.** Sign in, start or join a world with an invite code, and share everything live. Photos are stored privately per world.
+
+Not yet: password reset, photo prompts, maps, surprise mode, Little Notes, Collections.
 
 ## Architecture: one seam for data
 
 UI code depends only on `ShrimplyRepository` (`src/lib/data/repository.ts`). Adventures, memories and albums are the only stored state. The terrarium's keepsakes, progress, summaries and activity are all **derived** from them, so nothing can drift out of sync, and a real backend can do the same in one transaction.
 
-Today the repository is an in-memory store that **starts empty**: no made-up content ships in the app. In the browser it saves to `localStorage`, so data lives on that device only and nothing is sent to a server. Real, shared accounts (Supabase and login) are next, so two people can see the same world; a Supabase repository will sit beside this one behind the same interface.
+There are two repositories behind that interface:
 
-Fictional fixture data exists only for tests (`tests/fixtures.ts`): unit tests use it directly, and browser tests seed localStorage with it.
+- **Local** (default; used when Supabase isn't configured, in development and in tests): an in-memory store that starts empty and saves to `localStorage`, so data lives on that device only.
+- **Supabase** (used when `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set): people sign in, one of them starts a world and the other joins with an invite code, and the world's adventures, memories, albums and photos live in Postgres and private Storage. Privacy is enforced in the database with row-level security, and changes arrive for both people through Realtime. Setup steps are in [`supabase/README.md`](supabase/README.md).
+
+Fictional fixture data exists only for tests (`tests/fixtures.ts`): unit tests use it directly, and browser tests seed localStorage with it. The SQL migration is tested on an embedded Postgres (PGlite), including that one world can never read or write another's data.
 
 ```
-src/lib/data/   types, rules (validation, keepsakes), repository interface, memory store, empty local repository
-src/components/ adventures/, memories/, world/ (Shrimp, Terrarium), ui/, Nav
+src/lib/data/   types, rules (validation, keepsakes), repository interface, memory store, empty local repository, Supabase repository
+src/components/ adventures/, memories/, auth/, world/ (Shrimp, Terrarium), ui/, Nav
 src/app/        routes
 tests/ e2e/     fixtures; Vitest (rules, store, components), Playwright (desktop + mobile)
 ```

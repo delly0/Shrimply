@@ -5,7 +5,7 @@ import {
   emptyAdventureInput,
   validateAdventureInput,
 } from "./adventures";
-import { buildDecorations, progressFor } from "./world";
+import { byNewest, deriveActivity, deriveSummaries, deriveWorld } from "./derive";
 import {
   emptyMemoryInput,
   memoryToInput,
@@ -151,9 +151,6 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
     ),
   });
 
-  const byNewest = (a: Memory, b: Memory) =>
-    a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1;
-
   const repo: LocalRepository = {
     mode: opts.mode,
 
@@ -162,52 +159,15 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
     },
 
     async getWorld() {
-      return {
-        ...opts.world,
-        progress: progressFor(memories),
-        decorations: buildDecorations(clone(opts.decorations), memories),
-        hotspots: clone(opts.hotspots),
-      };
+      return deriveWorld(opts, memories);
     },
 
     async getSectionSummaries() {
-      const open = adventures.filter((a) => a.status !== "completed").length;
-      const adventuresBlurb =
-        open === 0
-          ? "Nothing planned yet — add something to look forward to"
-          : `${open} ${open === 1 ? "thing" : "things"} to look forward to`;
-      const kept = memories.length;
-      const memoriesBlurb =
-        kept === 0
-          ? "No memories yet — keep the first one"
-          : `${kept} little ${kept === 1 ? "moment" : "moments"} kept`;
-      return [
-        { key: "adventures" as const, count: open, blurb: adventuresBlurb },
-        { key: "memories" as const, count: kept, blurb: memoriesBlurb },
-        ...clone(opts.otherSummaries),
-      ];
+      return deriveSummaries(adventures, memories.length, opts.otherSummaries);
     },
 
     async getRecentActivity(limit = 5) {
-      const done: ActivityItem[] = adventures
-        .filter((a) => a.status === "completed" && a.completedDate)
-        .map((a) => ({
-          id: `act_${a.id}`,
-          section: "adventures" as const,
-          text: `“${a.title}” was completed`,
-          at: a.completedDate as string,
-        }));
-      const kept: ActivityItem[] = memories.map((m) => ({
-        id: `act_${m.id}`,
-        section: "memories" as const,
-        text: `“${m.title}” was kept as a memory`,
-        at: m.date,
-      }));
-      return clone(
-        [...done, ...kept, ...opts.otherActivity]
-          .sort((a, b) => (a.at < b.at ? 1 : -1))
-          .slice(0, limit),
-      );
+      return deriveActivity(adventures, memories, opts.otherActivity, limit);
     },
 
     /* ----------------------------- adventures ----------------------------- */

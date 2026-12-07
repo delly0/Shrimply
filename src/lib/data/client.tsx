@@ -9,10 +9,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { LocalRepository } from "./repository";
+import { isLocal, type ShrimplyRepository } from "./repository";
 import { createLocalRepository } from "./local";
 
-const RepoContext = createContext<LocalRepository | null>(null);
+const RepoContext = createContext<ShrimplyRepository | null>(null);
 
 /**
  * Browser-side repository. In demo mode it persists to localStorage, so each
@@ -24,9 +24,9 @@ export function RepositoryProvider({
   repository,
 }: {
   children: ReactNode;
-  repository?: LocalRepository;
+  repository?: ShrimplyRepository;
 }) {
-  const [repo] = useState<LocalRepository>(() => {
+  const [repo] = useState<ShrimplyRepository>(() => {
     if (repository) return repository;
     let storage: Storage | undefined;
     try {
@@ -42,6 +42,7 @@ export function RepositoryProvider({
   });
 
   useEffect(() => {
+    if (!isLocal(repo)) return; // a shared repository hears about changes from the server
     const onStorage = () => repo.reloadFromStorage(); // another tab changed it
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -50,7 +51,7 @@ export function RepositoryProvider({
   return <RepoContext.Provider value={repo}>{children}</RepoContext.Provider>;
 }
 
-export function useRepository(): LocalRepository {
+export function useRepository(): ShrimplyRepository {
   const repo = useContext(RepoContext);
   if (!repo) throw new Error("useRepository must be used inside <RepositoryProvider>");
   return repo;
@@ -60,7 +61,7 @@ export function useRepository(): LocalRepository {
  * Runs a repository query and re-runs it whenever the data changes.
  * `initial` is shown until the first result arrives (e.g. server-rendered data).
  */
-export function useRepoQuery<T>(query: (repo: LocalRepository) => Promise<T>, initial?: T) {
+export function useRepoQuery<T>(query: (repo: ShrimplyRepository) => Promise<T>, initial?: T) {
   const repo = useRepository();
   const queryRef = useRef(query);
   useEffect(() => {

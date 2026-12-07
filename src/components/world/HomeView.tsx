@@ -5,6 +5,7 @@ import type { ActivityItem, SectionSummary, World } from "@/lib/data";
 import { useRepoQuery, useRepository } from "@/lib/data/client";
 import { SECTIONS } from "@/lib/sections";
 import { formatDay } from "@/lib/format";
+import { AccountCard } from "@/components/auth/AccountCard";
 import { Terrarium } from "@/components/world/Terrarium";
 import { KeepsakesCard } from "@/components/world/KeepsakesCard";
 import { Glass } from "@/components/ui/Glass";
@@ -73,6 +74,8 @@ export function HomeView({ initialWorld, initialSummaries, initialActivity }: Pr
           </ul>
         </Glass>
       </div>
+
+      <AccountCard />
 
       <section aria-labelledby="wander">
         <h2 id="wander" className="mb-3 text-lg">

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRepoQuery, useRepository } from "@/lib/data/client";
+import { isLocal } from "@/lib/data/repository";
 import { emptyMemoryInput, memoryToInput } from "@/lib/data/memories";
 import type { Memory, MemoryInput } from "@/lib/data/types";
 import { formatDay, todayISO } from "@/lib/format";
@@ -119,7 +120,7 @@ export function MemoriesView() {
   const selectedAlbum = albumById(albumId === "all" ? null : albumId);
 
   const warnIfUnsaved = () => {
-    if (repo.saveFailed)
+    if (isLocal(repo) && repo.saveFailed)
       toast({
         title: "Saved for this visit only",
         body: "Your browser's storage is full or blocked, so this won't be here next time.",

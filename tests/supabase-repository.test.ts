@@ -1,0 +1,229 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NotFoundError, ValidationError } from "@/lib/data";
+import { emptyAdventureInput } from "@/lib/data/adventures";
+import { emptyMemoryInput } from "@/lib/data/memories";
+import { createSupabaseRepository } from "@/lib/data/supabase";
+import { dataUrlToBlob, toMemory } from "@/lib/data/supabase-map";
+import { createFakeSupabase } from "./fake-supabase";
+
+const WORLD = "11111111-1111-1111-1111-111111111111";
+// A real (tiny) PNG, base64.
+const PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+let fake: ReturnType<typeof createFakeSupabase>;
+let repo: ReturnType<typeof createSupabaseRepository>;
+beforeEach(() => {
+  fake = createFakeSupabase();
+  repo = createSupabaseRepository(fake.client, WORLD);
+});
+
+const adventure = (over = {}) => ({ ...emptyAdventureInput(), title: "Picnic", ...over });
+const memory = (over = {}) => ({
+  ...emptyMemoryInput("2026-12-06"),
+  title: "By the river",
+  ...over,
+});
+
+describe("a new shared world", () => {
+  it("is empty, in live mode", async () => {
+    expect(repo.mode).toBe("live");
+    expect(await repo.listAdventures()).toEqual([]);
+    expect(await repo.listMemories()).toEqual([]);
+    expect((await repo.getWorld()).progress).toEqual({
+      memories: 0,
+      withPhotos: 0,
+      withoutPhotos: 0,
+    });
+  });
+});
+
+describe("adventures", () => {
+  it("creates, trims, and marks things done", async () => {
+    const a = await repo.createAdventure(adventure({ title: "  Picnic  " }));
+    expect(a).toMatchObject({ title: "Picnic", status: "wishlist", completedDate: null });
+    expect(fake.tables.adventures[0].world_id).toBe(WORLD);
+
+    const done = await repo.completeAdventure(a.id, "2026-12-06");
+    expect(done).toMatchObject({ status: "completed", completedDate: "2026-12-06" });
+    expect((await repo.completeAdventure(a.id, "2026-12-09")).completedDate).toBe("2026-12-06");
+  });
+
+  it("validates before writing anything", async () => {
+    await expect(repo.createAdventure(adventure({ title: " " }))).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    await expect(repo.createAdventure(adventure({ status: "completed" }))).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    expect(fake.tables.adventures).toHaveLength(0);
+  });
+
+  it("only completes through completeAdventure, and reopening clears the date", async () => {
+    const a = await repo.createAdventure(adventure());
+    await expect(repo.updateAdventure(a.id, { status: "completed" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    await repo.completeAdventure(a.id, "2026-12-06");
+    expect((await repo.updateAdventure(a.id, { status: "planned" })).completedDate).toBeNull();
+  });
+
+  it("reports unknown ids", async () => {
+    await expect(repo.updateAdventure("nope", { title: "x" })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    await expect(repo.deleteAdventure("nope")).rejects.toBeInstanceOf(NotFoundError);
+    await expect(repo.completeAdventure("nope", "2026-12-06")).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it("deleting one keeps the memories made from it", async () => {
+    const a = await repo.createAdventure(adventure());
+    await repo.completeAdventure(a.id, "2026-12-06");
+    const m = await repo.createMemory(memory({ adventureId: a.id }));
+    await repo.deleteAdventure(a.id);
+    expect((await repo.listMemories()).find((x) => x.id === m.id)?.adventureId).toBeNull();
+  });
+});
+
+describe("memories", () => {
+  it("only links to completed adventures", async () => {
+    const a = await repo.createAdventure(adventure());
+    await expect(repo.createMemory(memory({ adventureId: a.id }))).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    await repo.completeAdventure(a.id, "2026-12-06");
+    await expect(repo.createMemory(memory({ adventureId: a.id }))).resolves.toBeTruthy();
+  });
+
+  it("lists newest first", async () => {
+    await repo.createMemory(memory({ title: "Older", date: "2026-11-01" }));
+    await repo.createMemory(memory({ title: "Newer", date: "2026-12-01" }));
+    expect((await repo.listMemories()).map((m) => m.title)).toEqual(["Newer", "Older"]);
+  });
+
+  it("uploads photos into the world's folder and shows them via signed links", async () => {
+    const m = await repo.createMemory(memory({ photos: [PNG] }));
+    const [path] = fake.tables.memories[0].photo_paths as string[];
+    expect(path).toMatch(new RegExp(`^${WORLD}/${m.id}/.+\\.png$`));
+    expect(fake.files.has(path)).toBe(true);
+    expect(m.photos).toEqual([`https://signed.test/${path}?t=1`]);
+    expect(fake.tables.memories[0].photo_paths).not.toContain(PNG);
+  });
+
+  it("cleans up uploads if saving the memory fails", async () => {
+    await expect(
+      repo.createMemory(memory({ photos: [PNG], albumId: "missing" })),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(fake.files.size).toBe(0);
+    fake.failUploads.on = true;
+    await expect(repo.createMemory(memory({ photos: [PNG] }))).rejects.toThrow(/storage is down/);
+    expect(fake.tables.memories).toHaveLength(0);
+  });
+
+  it("keeps existing photos on edit, uploads new ones, and removes dropped ones", async () => {
+    const m = await repo.createMemory(memory({ photos: [PNG] }));
+    const [first] = fake.tables.memories[0].photo_paths as string[];
+
+    const edited = await repo.updateMemory(m.id, { title: "Renamed", photos: [...m.photos, PNG] });
+    expect(edited.photos).toHaveLength(2);
+    expect(fake.files.size).toBe(2);
+    expect((fake.tables.memories[0].photo_paths as string[])[0]).toBe(first);
+
+    const trimmed = await repo.updateMemory(m.id, { photos: [] });
+    expect(trimmed.photos).toEqual([]);
+    expect(fake.files.size).toBe(0);
+  });
+
+  it("an existing adventure link survives edits", async () => {
+    const a = await repo.createAdventure(adventure());
+    await repo.completeAdventure(a.id, "2026-12-06");
+    const m = await repo.createMemory(memory({ adventureId: a.id }));
+    await repo.updateAdventure(a.id, { status: "planned" });
+    await expect(repo.updateMemory(m.id, { caption: "still linked" })).resolves.toMatchObject({
+      adventureId: a.id,
+    });
+  });
+
+  it("deleting removes its photos too", async () => {
+    const m = await repo.createMemory(memory({ photos: [PNG] }));
+    await repo.deleteMemory(m.id);
+    expect(fake.tables.memories).toHaveLength(0);
+    expect(fake.files.size).toBe(0);
+    await expect(repo.deleteMemory(m.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("feeds the home screen: keepsakes, bigger with photos, and activity", async () => {
+    await repo.createMemory(memory({ title: "With photo", photos: [PNG], keepsake: "lantern" }));
+    await repo.createMemory(memory({ title: "No photo" }));
+    const world = await repo.getWorld();
+    expect(world.progress).toEqual({ memories: 2, withPhotos: 1, withoutPhotos: 1 });
+    expect(world.decorations.find((d) => d.name === "With photo")).toMatchObject({
+      kind: "lantern",
+      size: "large",
+    });
+    const summaries = await repo.getSectionSummaries();
+    expect(summaries.find((s) => s.key === "memories")?.count).toBe(2);
+    expect((await repo.getRecentActivity(5))[0].text).toContain("kept as a memory");
+  });
+});
+
+describe("albums", () => {
+  it("creates, rejects duplicates, and deleting keeps the memories", async () => {
+    const album = await repo.createAlbum({ name: "Trips", description: "" });
+    await expect(repo.createAlbum({ name: "trips", description: "" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    const m = await repo.createMemory(memory({ albumId: album.id }));
+    await repo.deleteAlbum(album.id);
+    expect(await repo.listAlbums()).toEqual([]);
+    expect((await repo.listMemories()).find((x) => x.id === m.id)?.albumId).toBeNull();
+    await expect(repo.deleteAlbum(album.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("live updates", () => {
+  it("tells listeners about your changes and your partner's", async () => {
+    const listener = vi.fn();
+    const stop = repo.subscribe(listener);
+    await repo.createAdventure(adventure());
+    expect(listener).toHaveBeenCalledTimes(1);
+    fake.emitChange();
+    expect(listener).toHaveBeenCalledTimes(2);
+    stop();
+    expect(fake.subscriberCount()).toBe(0); // channel closed when nobody is listening
+  });
+});
+
+describe("row mapping", () => {
+  it("maps rows to the app's shape and drops photos it has no link for", () => {
+    const m = toMemory(
+      {
+        id: "m",
+        title: "T",
+        caption: "",
+        body: "",
+        date: "2026-12-01",
+        location: "",
+        tags: ["a"],
+        album_id: null,
+        adventure_id: null,
+        photo_paths: ["a.jpg", "b.jpg"],
+        art: null,
+        keepsake: null,
+        created_at: "2026-12-01T00:00:00Z",
+      },
+      new Map([["a.jpg", "https://x/a"]]),
+    );
+    expect(m.photos).toEqual(["https://x/a"]);
+    expect(m.createdAt).toBe("2026-12-01T00:00:00Z");
+  });
+
+  it("decodes data URLs and refuses anything else", async () => {
+    const blob = dataUrlToBlob(PNG);
+    expect(blob.type).toBe("image/png");
+    expect(blob.size).toBeGreaterThan(10);
+    expect(() => dataUrlToBlob("https://example.com/a.png")).toThrow();
+  });
+});
