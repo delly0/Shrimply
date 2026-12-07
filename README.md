@@ -2,7 +2,7 @@
 
 _A little world of our own._
 
-A private, shared digital world for two: a living terrarium home screen with a tiny shrimp resident, and sections for Adventures, Memories, Quests, Little Notes and Collections. Also a frontend/full-stack portfolio project.
+A private, shared digital world for two: a living terrarium home screen with a tiny shrimp resident, and sections for Adventures, Memories, Little Notes and Collections. Also a frontend/full-stack portfolio project.
 
 ![Home screen](docs/screenshots/home-desktop.png)
 
@@ -43,7 +43,7 @@ UI code depends only on `ShrimplyRepository` (`src/lib/data/repository.ts`). Adv
 Today the repository is an in-memory store. In the browser it persists to `localStorage`, so on the public demo each visitor has a private sandbox and nothing is shared or sent to a server. A Supabase implementation can sit beside it later; demo mode stays as the sample implementation.
 
 ```
-src/lib/data/   types, rules (validation, XP, levels), repository interface, memory store, sample seed
+src/lib/data/   types, rules (validation, keepsakes), repository interface, memory store, sample seed
 src/components/ adventures/, memories/, world/ (Shrimp, Terrarium), ui/, Nav
 src/app/        routes
 tests/ e2e/     Vitest (rules, store, components), Playwright (desktop + mobile)
