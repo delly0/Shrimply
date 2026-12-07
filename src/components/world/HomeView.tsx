@@ -6,7 +6,7 @@ import { useRepoQuery, useRepository } from "@/lib/data/client";
 import { SECTIONS } from "@/lib/sections";
 import { formatDay } from "@/lib/format";
 import { Terrarium } from "@/components/world/Terrarium";
-import { ProgressCard } from "@/components/world/ProgressCard";
+import { KeepsakesCard } from "@/components/world/KeepsakesCard";
 import { Glass } from "@/components/ui/Glass";
 import { SectionIcon } from "@/components/ui/SectionIcon";
 
@@ -52,7 +52,7 @@ export function HomeView({ initialWorld, initialSummaries, initialActivity }: Pr
       <Terrarium world={world} />
 
       <div className="grid gap-5 md:grid-cols-[1fr_1.4fr]">
-        <ProgressCard progress={world.progress} />
+        <KeepsakesCard progress={world.progress} />
         <Glass as="section">
           <h2 className="mb-3 text-lg">Lately, in the world</h2>
           <ul className="flex flex-col gap-3">

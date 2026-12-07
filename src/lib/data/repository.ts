@@ -4,7 +4,6 @@ import type {
   AdventureInput,
   Album,
   AlbumInput,
-  CompletionResult,
   Memory,
   MemoryInput,
   SectionSummary,
@@ -18,7 +17,7 @@ import type {
  * an in-memory store (optionally persisted to the browser for demo mode);
  * later a Supabase implementation can sit beside it.
  *
- * Domain rules that must stay consistent (XP, level, unlocked decorations)
+ * Domain rules that must stay consistent (the world is derived from memories)
  * live behind these methods, so a real backend can do them in one transaction.
  */
 export interface ShrimplyRepository {
@@ -35,8 +34,8 @@ export interface ShrimplyRepository {
   /** Throws NotFoundError / ValidationError. */
   updateAdventure(id: string, patch: Partial<AdventureInput>): Promise<Adventure>;
   deleteAdventure(id: string): Promise<void>;
-  /** Marks an adventure done and returns what it earned. Idempotent. */
-  completeAdventure(id: string, completedOn: string): Promise<CompletionResult>;
+  /** Marks an adventure done. Idempotent. */
+  completeAdventure(id: string, completedOn: string): Promise<Adventure>;
 
   /** Newest first. */
   listMemories(): Promise<Memory[]>;

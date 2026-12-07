@@ -1,19 +1,21 @@
-import { createMemoryRepository, type DecorationSeed, type StorageLike } from "./memory";
+import { createMemoryRepository, type StorageLike } from "./memory";
 import type { DemoRepository } from "./repository";
 import type { StoredAdventure } from "./adventures";
-import type { ActivityItem, Album, Hotspot, Memory, SectionSummary } from "./types";
+import type { ActivityItem, Album, Decoration, Hotspot, Memory, SectionSummary } from "./types";
 
 /** Entirely fictional demo content: safe to show publicly. */
 
-const decorations: DecorationSeed[] = [
-  { id: "d1", kind: "driftwood", name: "Old driftwood", x: 22, layer: "back", unlockAtXp: 0 },
-  { id: "d2", kind: "fern", name: "Curly fern", x: 12, layer: "mid", unlockAtXp: 0 },
-  { id: "d3", kind: "waterplant", name: "Ribbon grass", x: 40, layer: "mid", unlockAtXp: 20 },
-  { id: "d4", kind: "stone", name: "River stone", x: 60, layer: "front", unlockAtXp: 60 },
-  { id: "d5", kind: "moss", name: "Moss tuft", x: 78, layer: "front", unlockAtXp: 100 },
-  { id: "d6", kind: "mushroom", name: "Tiny mushrooms", x: 88, layer: "mid", unlockAtXp: 150 },
-  { id: "d7", kind: "pebbles", name: "Pebble path", x: 50, layer: "front", unlockAtXp: 250 },
-  { id: "d8", kind: "lantern", name: "Glass lantern", x: 68, layer: "back", unlockAtXp: 400 },
+const decorations: Decoration[] = [
+  {
+    id: "d1",
+    kind: "driftwood",
+    name: "Old driftwood",
+    x: 22,
+    layer: "back",
+    size: "large",
+    memoryId: null,
+  },
+  { id: "d2", kind: "fern", name: "Curly fern", x: 8, layer: "mid", size: "large", memoryId: null },
 ];
 
 const hotspots: Hotspot[] = [
@@ -39,7 +41,6 @@ const adventures: StoredAdventure[] = [
     title: "Picnic by the river",
     category: "outdoors",
     status: "completed",
-    questLevel: "curious",
     location: "Riverside gardens",
     description: "Sandwiches, a blanket and no phones.",
     completedDate: "2026-12-02",
@@ -50,7 +51,6 @@ const adventures: StoredAdventure[] = [
     title: "Try a new coffee shop",
     category: "food",
     status: "completed",
-    questLevel: "cosy",
     location: "The Little Roastery",
     completedDate: "2026-11-29",
   },
@@ -60,7 +60,6 @@ const adventures: StoredAdventure[] = [
     title: "Cook something completely new",
     category: "home",
     status: "completed",
-    questLevel: "bold",
     description: "Homemade dumplings. Ugly, delicious.",
     completedDate: "2026-11-20",
   },
@@ -70,7 +69,6 @@ const adventures: StoredAdventure[] = [
     title: "Botanical gardens day",
     category: "day-trip",
     status: "completed",
-    questLevel: "curious",
     location: "City Botanic Gardens",
     completedDate: "2026-11-08",
   },
@@ -80,7 +78,6 @@ const adventures: StoredAdventure[] = [
     title: "Pottery workshop",
     category: "creative",
     status: "completed",
-    questLevel: null,
     completedDate: "2026-10-25",
   },
   {
@@ -89,7 +86,6 @@ const adventures: StoredAdventure[] = [
     title: "Sunrise walk",
     category: "outdoors",
     status: "completed",
-    questLevel: "cosy",
     completedDate: "2026-10-12",
   },
   {
@@ -98,7 +94,6 @@ const adventures: StoredAdventure[] = [
     title: "Night markets",
     category: "food",
     status: "planned",
-    questLevel: null,
     location: "Eat Street",
     proposedDate: "2026-12-13",
     notes: "Go hungry. Bring cash.",
@@ -110,7 +105,6 @@ const adventures: StoredAdventure[] = [
     title: "Make a terrarium together",
     category: "creative",
     status: "planned",
-    questLevel: "curious",
     location: "Home",
     proposedDate: "2026-12-20",
     notes: "Need: jar, soil, moss, tiny fern.",
@@ -122,7 +116,6 @@ const adventures: StoredAdventure[] = [
     title: "Stargazing in the hills",
     category: "outdoors",
     status: "wishlist",
-    questLevel: null,
     description: "Somewhere dark and quiet.",
     completedDate: null,
   },
@@ -132,7 +125,6 @@ const adventures: StoredAdventure[] = [
     title: "Weekend by the coast",
     category: "day-trip",
     status: "wishlist",
-    questLevel: "bold",
     link: "https://example.com/coast",
     completedDate: null,
   },
@@ -142,7 +134,6 @@ const adventures: StoredAdventure[] = [
     title: "Ramen night",
     category: "food",
     status: "wishlist",
-    questLevel: "cosy",
     completedDate: null,
   },
 ];
@@ -158,6 +149,7 @@ const memory = (
 ): Memory => ({
   body: "",
   location: "",
+  keepsake: null,
   tags: [],
   albumId: null,
   adventureId: null,

@@ -2,7 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 
 const card = (page: Page, title: string) =>
   page.getByTestId("adventure-card").filter({ hasText: title });
-const progress = (page: Page) => page.getByRole("progressbar");
 
 async function addAdventure(page: Page, title: string) {
   await page.getByRole("button", { name: "Add an adventure" }).click();
@@ -43,31 +42,24 @@ test("adding validates, saves and survives a reload", async ({ page }) => {
   await expect(card(page, "Lantern walk")).toBeVisible();
 });
 
-test("marking done awards XP and the world grows on the home screen", async ({ page }) => {
+test("marking done is celebrated, and the world only grows once a memory is kept", async ({
+  page,
+}) => {
   await page.goto("/");
-  const before = Number(await progress(page).getAttribute("aria-valuenow"));
+  await expect(page.getByText("8 keepsakes")).toBeVisible();
   await page.goto("/adventures");
 
   await card(page, "Ramen night")
     .getByRole("button", { name: /Mark .* done/ })
     .click();
-  await expect(page.getByTestId("toast")).toContainText("+20 XP");
-  await expect(card(page, "Ramen night")).toHaveCount(1);
+  await expect(page.getByTestId("toast")).toContainText("Ramen night");
   await expect(card(page, "Ramen night")).toHaveAttribute("data-status", "completed");
 
-  // Client-side navigation keeps the same in-browser store.
+  // Client-side navigation keeps the same in-browser store. Completing alone adds nothing.
   const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
   await nav.getByRole("link", { name: /World/ }).click();
-  await expect(progress(page)).toHaveAttribute("aria-valuenow", String(before + 20));
+  await expect(page.getByText("8 keepsakes")).toBeVisible();
   await expect(page.getByText("“Ramen night” was completed")).toBeVisible();
-});
-
-test("enough XP unlocks a decoration and says so", async ({ page }) => {
-  // 190 XP to start; the bold quest on the wishlist is worth 60, reaching the 250 XP pebble path.
-  await card(page, "Weekend by the coast")
-    .getByRole("button", { name: /Mark .* done/ })
-    .click();
-  await expect(page.getByTestId("toast")).toContainText("New in the world: Pebble path");
 });
 
 test("completed adventures appear on a timeline", async ({ page }) => {
@@ -78,11 +70,10 @@ test("completed adventures appear on a timeline", async ({ page }) => {
   await expect(timeline).toContainText("Sunrise walk");
 });
 
-test("quest ideas prefill the form with XP", async ({ page }) => {
+test("ideas prefill the form", async ({ page }) => {
   await page.getByRole("button", { name: /Have a picnic/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("What's the adventure?")).toHaveValue("Have a picnic");
-  await expect(dialog.getByText("Earns 20 XP")).toBeVisible();
 });
 
 test("planning, editing and removing work", async ({ page }) => {

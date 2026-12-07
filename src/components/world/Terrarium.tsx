@@ -44,8 +44,8 @@ export function Terrarium({ world }: { world: World }) {
   const [greeting, setGreeting] = useState(false);
   const posRef = useRef({ x: 34, y: 38 });
 
-  // Front-layer unlocked items are where the shrimp likes to tuck itself away.
-  const hideSpots = world.decorations.filter((d) => d.unlocked && d.layer === "front");
+  // Front-layer items are where the shrimp likes to tuck itself away.
+  const hideSpots = world.decorations.filter((d) => d.layer === "front");
   const hideKey = hideSpots.map((d) => d.id).join(",");
 
   useEffect(() => {
@@ -233,6 +233,26 @@ export function Terrarium({ world }: { world: World }) {
         />
         <path d="M0 0H1000L0 380Z" fill="#fff" fillOpacity="0.07" />
       </svg>
+
+      {/* keepsakes: each one opens the memory it stands for */}
+      <ul>
+        {world.decorations
+          .filter((d) => d.memoryId)
+          .map((d) => (
+            <li
+              key={d.id}
+              className="absolute -translate-x-1/2"
+              style={{ left: `${d.x}%`, top: d.layer === "back" ? "52%" : "68%" }}
+            >
+              <Link
+                href={`/memories?open=${d.memoryId}`}
+                aria-label={`Open memory: ${d.name}`}
+                data-testid="keepsake"
+                className="block size-10 rounded-full focus-visible:outline-2 sm:size-12"
+              />
+            </li>
+          ))}
+      </ul>
 
       {/* hotspots: real links, so keyboard and screen readers get them too */}
       <ul>

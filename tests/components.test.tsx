@@ -4,12 +4,13 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Shrimp } from "@/components/world/Shrimp";
 import { Terrarium } from "@/components/world/Terrarium";
-import { ProgressCard } from "@/components/world/ProgressCard";
+import { KeepsakesCard } from "@/components/world/KeepsakesCard";
 import { HomeView } from "@/components/world/HomeView";
 import { MemoriesView } from "@/components/memories/MemoriesView";
 import { AdventuresView } from "@/components/adventures/AdventuresView";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Nav } from "@/components/Nav";
+import { emptyMemoryInput } from "@/lib/data/memories";
 import { RepositoryProvider } from "@/lib/data/client";
 import { createSampleRepository } from "@/lib/data/sample";
 import { SECTIONS } from "@/lib/sections";
@@ -59,29 +60,36 @@ describe("Terrarium", () => {
     expect(screen.getByRole("status")).toHaveTextContent("hello!");
   });
 
-  it("shows locked decorations as faded, with their hint", async () => {
+  it("draws a keepsake per memory, each linking to its memory", async () => {
     const world = await createSampleRepository().getWorld();
     const { container } = render(<Terrarium world={world} />);
-    const locked = container.querySelectorAll('[data-unlocked="false"]');
-    expect(locked).toHaveLength(world.decorations.filter((d) => !d.unlocked).length);
+    expect(container.querySelectorAll("[data-memory]")).toHaveLength(8);
+    expect(screen.getAllByTestId("keepsake")).toHaveLength(8);
+    expect(screen.getByRole("link", { name: "Open memory: Glasshouse day" })).toHaveAttribute(
+      "href",
+      "/memories?open=m4",
+    );
+  });
+
+  it("draws keepsakes from photo memories larger", async () => {
+    const world = await createSampleRepository().getWorld();
+    world.decorations[2] = { ...world.decorations[2], size: "large" };
+    const { container } = render(<Terrarium world={world} />);
+    expect(container.querySelectorAll('[data-size="large"]').length).toBeGreaterThan(0);
   });
 });
 
-describe("ProgressCard", () => {
-  it("exposes progress to assistive tech", () => {
-    render(
-      <ProgressCard
-        progress={{
-          level: 2,
-          xp: 100,
-          xpForNextLevel: 400,
-          totalXp: 300,
-          decorationsUnlocked: 1,
-          decorationsTotal: 8,
-        }}
-      />,
-    );
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+describe("KeepsakesCard", () => {
+  it("counts keepsakes and nudges for photos", () => {
+    render(<KeepsakesCard progress={{ memories: 5, withPhotos: 2, withoutPhotos: 3 }} />);
+    expect(screen.getByText("5 keepsakes")).toBeInTheDocument();
+    expect(screen.getByText(/3 memories are still waiting for a photo/)).toBeInTheDocument();
+  });
+
+  it("stays quiet when every memory has a photo", () => {
+    render(<KeepsakesCard progress={{ memories: 1, withPhotos: 1, withoutPhotos: 0 }} />);
+    expect(screen.getByText("1 keepsake")).toBeInTheDocument();
+    expect(screen.queryByText(/waiting for a photo/)).toBeNull();
   });
 });
 
@@ -100,7 +108,7 @@ describe("Nav", () => {
 });
 
 describe("HomeView", () => {
-  it("grows when an adventure is completed elsewhere in the app", async () => {
+  it("grows when a memory is kept elsewhere in the app", async () => {
     const repo = createSampleRepository();
     const [world, summaries, activity] = await Promise.all([
       repo.getWorld(),
@@ -112,20 +120,15 @@ describe("HomeView", () => {
         <HomeView initialWorld={world} initialSummaries={summaries} initialActivity={activity} />
       </RepositoryProvider>,
     );
-    expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "90");
-    expect(
-      screen.getByText(
-        (_, el) => el?.tagName === "P" && el.textContent === "6 of 8 decorations found",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("8 keepsakes")).toBeInTheDocument();
+    expect(screen.getAllByTestId("keepsake")).toHaveLength(8);
 
     await act(async () => {
-      await repo.completeAdventure("a10", "2026-12-06"); // +60 -> 250 XP, unlocks the pebble path
+      await repo.createMemory({ ...emptyMemoryInput("2026-12-06"), title: "Lantern walk" });
     });
 
-    expect(await screen.findByText(/7/, { selector: "strong" })).toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "150");
-    expect(screen.getByText(/Weekend by the coast/)).toBeInTheDocument();
+    expect(await screen.findByText("9 keepsakes")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open memory: Lantern walk" })).toBeInTheDocument();
   });
 });
 
@@ -182,13 +185,12 @@ describe("AdventuresView", () => {
     );
 
     await user.type(within(dialog).getByLabelText("What's the adventure?"), "Lantern walk");
-    await user.click(within(dialog).getByRole("button", { name: /^Curious/ }));
     await user.click(within(dialog).getByRole("button", { name: "Add it" }));
 
     expect(await screen.findByText("Lantern walk")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
     const created = (await repo.listAdventures()).find((a) => a.title === "Lantern walk");
-    expect(created).toMatchObject({ status: "wishlist", questLevel: "curious", xp: 40 });
+    expect(created).toMatchObject({ status: "wishlist" });
   });
 
   it("closes the form with Escape", async () => {
@@ -201,20 +203,16 @@ describe("AdventuresView", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("prefills the form from a quest idea", async () => {
+  it("prefills the form from an idea", async () => {
     const user = userEvent.setup();
     renderWithRepo(<AdventuresView />);
     await screen.findByText("Night markets");
     await user.click(screen.getByRole("button", { name: /Have a picnic/ }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByLabelText("What's the adventure?")).toHaveValue("Have a picnic");
-    expect(within(dialog).getByRole("button", { name: /^Cosy/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
   });
 
-  it("marks an adventure done, celebrates with XP, and moves it to completed", async () => {
+  it("marks an adventure done, offers to keep a memory, and moves it to completed", async () => {
     const user = userEvent.setup();
     const { repo } = renderWithRepo(<AdventuresView />);
     await screen.findByText("Ramen night");
@@ -222,8 +220,8 @@ describe("AdventuresView", () => {
     await user.click(screen.getByRole("button", { name: "Mark “Ramen night” done" }));
 
     const toast = await screen.findByTestId("toast");
-    expect(toast).toHaveTextContent("+20 XP");
     expect(toast).toHaveTextContent("Ramen night");
+    expect(within(toast).getByRole("button", { name: "Keep a memory" })).toBeInTheDocument();
     expect((await repo.listAdventures()).find((a) => a.title === "Ramen night")?.status).toBe(
       "completed",
     );

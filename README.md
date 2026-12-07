@@ -12,13 +12,12 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 **Milestone 1: foundation.** Next.js, TypeScript and Tailwind; the colour and type system; responsive navigation; the shrimp mascot; the home terrarium.
 
-**Milestone 2: Adventures.** One section for everything you want to do together. Quests are folded in: any adventure can carry an optional quest level (cosy, curious or bold) that earns more XP.
+**Milestone 2: Adventures.** One list for everything you want to do together: date ideas, places, things to watch.
 
 - Wishlist, planned and completed states, categories, search and filters
 - Add, edit and remove, with validation and clear errors
-- "Little quest ideas" that prefill the form
-- Marking something done earns XP, can raise the world's level and unlock decorations, and lands on a monthly timeline
-- The home terrarium, progress card and activity feed update as adventures change
+- "Little ideas" that prefill the form
+- Marking something done lands it on a monthly timeline and offers to keep a memory of it
 
 <img src="docs/screenshots/adventures-desktop.png" alt="Adventures" width="640" />
 
@@ -33,11 +32,13 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 <img src="docs/screenshots/memories-desktop.png" alt="Memories scrapbook" width="640" />
 
+**Milestone 3b: memories grow the terrarium.** There are no points. Every kept memory adds a keepsake to the home terrarium (an object picked from its artwork, or chosen by you), and a memory with a photo grows a bigger one. Keepsakes link back to their memory, and the home card gently notes how many memories are still waiting for a photo.
+
 Not yet: Supabase, auth, real photo uploads, maps, surprise mode, Little Notes, Collections.
 
 ## Architecture: one seam for data
 
-UI code depends only on `ShrimplyRepository` (`src/lib/data/repository.ts`). Adventures, memories and albums are the only stored state. XP, level, unlocked decorations, summaries and activity are all **derived** from them, so nothing can drift out of sync, and a real backend can do the same in one transaction.
+UI code depends only on `ShrimplyRepository` (`src/lib/data/repository.ts`). Adventures, memories and albums are the only stored state. The terrarium's keepsakes, progress, summaries and activity are all **derived** from them, so nothing can drift out of sync, and a real backend can do the same in one transaction.
 
 Today the repository is an in-memory store. In the browser it persists to `localStorage`, so on the public demo each visitor has a private sandbox and nothing is shared or sent to a server. A Supabase implementation can sit beside it later; demo mode stays as the sample implementation.
 

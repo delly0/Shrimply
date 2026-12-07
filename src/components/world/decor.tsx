@@ -180,23 +180,19 @@ const SHAPES: Record<Decoration["kind"], () => React.JSX.Element> = {
   lantern: Lantern,
 };
 
-/** Renders one decoration. Locked ones appear as a faint dashed ghost. */
+/** Renders one decoration. Keepsakes from photo memories are drawn larger. */
 export function DecorationShape({ decoration }: { decoration: Decoration }) {
   const Shape = SHAPES[decoration.kind];
+  const scale = decoration.size === "large" ? 1 : 0.72;
+  const dy = decoration.layer === "front" ? -16 : 0;
   return (
     <g
-      transform={`translate(${decoration.x * 10} ${decoration.layer === "front" ? -16 : 0})`}
+      transform={`translate(${decoration.x * 10} ${dy}) translate(0 ${GROUND}) scale(${scale}) translate(0 ${-GROUND})`}
       data-decoration={decoration.kind}
-      data-unlocked={decoration.unlocked}
-      style={{
-        opacity: decoration.unlocked ? 1 : 0.18,
-        filter: decoration.unlocked ? undefined : "grayscale(1)",
-        transition: "opacity 1.2s ease",
-      }}
+      data-size={decoration.size}
+      data-memory={decoration.memoryId ?? undefined}
     >
-      <title>
-        {decoration.unlocked ? decoration.name : `${decoration.name} — ${decoration.unlockHint}`}
-      </title>
+      <title>{decoration.name}</title>
       <Shape />
     </g>
   );

@@ -7,6 +7,7 @@ import type { Adventure, Album, ArtKey, MemoryInput } from "@/lib/data/types";
 import { PhotoError, readPhoto } from "@/lib/images";
 import { Field } from "@/components/ui/Field";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui/styles";
+import { KEEPSAKES, keepsakeFor } from "@/lib/data/world";
 import { ART_LABELS, MemoryArt } from "./MemoryArt";
 
 const NEW_ALBUM = "__new__";
@@ -235,6 +236,36 @@ export function MemoryForm({
           </div>
         </fieldset>
       )}
+
+      <Field
+        label="In the terrarium"
+        htmlFor={id("keepsake")}
+        error={errors.keepsake}
+        hint={
+          values.photos.length > 0
+            ? "With a photo, this keepsake grows bigger."
+            : "Add a photo and this keepsake grows bigger."
+        }
+      >
+        <select
+          id={id("keepsake")}
+          className={inputCls}
+          value={values.keepsake ?? ""}
+          onChange={(e) => set("keepsake", (e.target.value || null) as MemoryInput["keepsake"])}
+          {...aria("keepsake")}
+        >
+          <option value="">
+            {values.art && values.photos.length === 0
+              ? `Pick for me (${KEEPSAKES.find((k) => k.kind === keepsakeFor({ id: "new", ...values }))?.label})`
+              : "Pick for me"}
+          </option>
+          {KEEPSAKES.map((k) => (
+            <option key={k.kind} value={k.kind}>
+              {k.label}
+            </option>
+          ))}
+        </select>
+      </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Album" htmlFor={id("albumId")} error={errors.albumId}>

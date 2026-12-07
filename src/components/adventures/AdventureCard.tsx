@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { categoryLabel } from "@/lib/data/adventures";
-import { QUEST_LEVELS } from "@/lib/data/adventures";
 import type { Adventure } from "@/lib/data/types";
 import { formatDayLong } from "@/lib/format";
 import { btnGhost, btnPrimary, btnQuiet } from "@/components/ui/styles";
@@ -27,7 +26,6 @@ export function AdventureCard({
   onEdit,
   onDelete,
 }: Props) {
-  const quest = QUEST_LEVELS.find((q) => q.key === a.questLevel);
   const done = a.status === "completed";
   const hasMore = Boolean(a.notes || a.link);
 
@@ -39,13 +37,6 @@ export function AdventureCard({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className={`${pill} bg-water/70`}>{categoryLabel(a.category)}</span>
-        {quest ? (
-          <span className={`${pill} bg-terracotta/20 text-bark`}>
-            Quest · {quest.label} · {a.xp} XP
-          </span>
-        ) : (
-          <span className={`${pill} text-forest/60`}>{a.xp} XP</span>
-        )}
       </div>
 
       <div>

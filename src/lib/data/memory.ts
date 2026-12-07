@@ -1,13 +1,11 @@
 import { NotFoundError, ValidationError } from "./errors";
-import { progressFromXp } from "./progress";
 import {
   type StoredAdventure,
   adventureToInput,
   emptyAdventureInput,
   validateAdventureInput,
-  withXp,
-  xpFor,
 } from "./adventures";
+import { buildDecorations, progressFor } from "./world";
 import {
   emptyMemoryInput,
   memoryToInput,
@@ -18,7 +16,6 @@ import type { DemoRepository } from "./repository";
 import type {
   ActivityItem,
   Album,
-  CompletionResult,
   Decoration,
   Hotspot,
   Memory,
@@ -33,12 +30,11 @@ export interface StorageLike {
   removeItem(key: string): void;
 }
 
-export type DecorationSeed = Omit<Decoration, "unlocked" | "unlockHint">;
-
 export interface MemoryRepositoryOptions {
   mode: "sample" | "live";
   world: { name: string; tagline: string; season: Season };
-  decorations: DecorationSeed[];
+  /** Decorations that are always in the world; memories add their own keepsakes. */
+  decorations: Decoration[];
   hotspots: Hotspot[];
   adventures: StoredAdventure[];
   memories: Memory[];
@@ -130,19 +126,6 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): DemoRepos
     notify();
   };
 
-  const totalXp = (list: StoredAdventure[] = adventures) =>
-    list.filter((a) => a.status === "completed").reduce((sum, a) => sum + xpFor(a), 0);
-
-  const decorationsAt = (xp: number): Decoration[] =>
-    opts.decorations.map((d) => {
-      const unlocked = xp >= d.unlockAtXp;
-      return {
-        ...d,
-        unlocked,
-        unlockHint: unlocked ? undefined : `Earn ${d.unlockAtXp} XP together`,
-      };
-    });
-
   const findAdventure = (id: string) => {
     const a = adventures.find((x) => x.id === id);
     if (!a) throw new NotFoundError("Adventure", id);
@@ -179,16 +162,10 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): DemoRepos
     },
 
     async getWorld() {
-      const xp = totalXp();
-      const decorations = decorationsAt(xp);
       return {
         ...opts.world,
-        progress: {
-          ...progressFromXp(xp),
-          decorationsUnlocked: decorations.filter((d) => d.unlocked).length,
-          decorationsTotal: decorations.length,
-        },
-        decorations,
+        progress: progressFor(memories),
+        decorations: buildDecorations(clone(opts.decorations), memories),
         hotspots: clone(opts.hotspots),
       };
     },
@@ -236,7 +213,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): DemoRepos
     /* ----------------------------- adventures ----------------------------- */
 
     async listAdventures() {
-      return clone(adventures.map(withXp));
+      return clone(adventures);
     },
 
     async createAdventure(input) {
@@ -252,7 +229,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): DemoRepos
       };
       adventures = [created, ...adventures];
       commit();
-      return withXp(clone(created));
+      return clone(created);
     },
 
     async updateAdventure(id, patch) {
@@ -266,7 +243,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): DemoRepos
       const next: StoredAdventure = { ...current, ...value, completedDate };
       replaceAdventure(next);
       commit();
-      return withXp(clone(next));
+      return clone(next);
     },
 
     async deleteAdventure(id) {
@@ -277,31 +254,13 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): DemoRepos
       commit();
     },
 
-    async completeAdventure(id, completedOn): Promise<CompletionResult> {
+    async completeAdventure(id, completedOn) {
       const current = findAdventure(id);
-      if (current.status === "completed") {
-        return {
-          adventure: withXp(clone(current)),
-          xpGained: 0,
-          totalXp: totalXp(),
-          levelUp: null,
-          unlocked: [],
-        };
-      }
-      const before = totalXp();
+      if (current.status === "completed") return clone(current);
       const next: StoredAdventure = { ...current, status: "completed", completedDate: completedOn };
       replaceAdventure(next);
-      const after = totalXp();
       commit();
-      const levelBefore = progressFromXp(before).level;
-      const levelAfter = progressFromXp(after).level;
-      return {
-        adventure: withXp(clone(next)),
-        xpGained: after - before,
-        totalXp: after,
-        levelUp: levelAfter > levelBefore ? levelAfter : null,
-        unlocked: decorationsAt(after).filter((d) => d.unlocked && d.unlockAtXp > before),
-      };
+      return clone(next);
     },
 
     /* ------------------------------ memories ------------------------------ */

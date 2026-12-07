@@ -1,5 +1,6 @@
 import { ValidationError } from "./errors";
 import { isValidDay } from "./adventures";
+import { KEEPSAKE_KINDS } from "./world";
 import type { AlbumInput, ArtKey, Memory, MemoryInput } from "./types";
 
 export const ART_KEYS: ArtKey[] = ["fern", "shell", "mug", "moon", "jar", "leaf", "pot", "sun"];
@@ -29,6 +30,7 @@ export function emptyMemoryInput(date = ""): MemoryInput {
     adventureId: null,
     photos: [],
     art: null,
+    keepsake: null,
   };
 }
 
@@ -85,6 +87,8 @@ export function validateMemoryInput(input: MemoryInput, refs: MemoryReferences):
   if (value.adventureId && !refs.completedAdventureIds.has(value.adventureId))
     errors.adventureId = "Link it to a completed adventure";
   if (value.art && !ART_KEYS.includes(value.art)) errors.art = "Unknown artwork";
+  if (value.keepsake && !KEEPSAKE_KINDS.includes(value.keepsake))
+    errors.keepsake = "Unknown keepsake";
 
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return value;
@@ -117,5 +121,6 @@ export function memoryToInput(m: Memory): MemoryInput {
     adventureId: m.adventureId,
     photos: [...m.photos],
     art: m.art,
+    keepsake: m.keepsake ?? null,
   };
 }

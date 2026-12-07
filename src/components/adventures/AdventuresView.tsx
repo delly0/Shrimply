@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRepoQuery, useRepository } from "@/lib/data/client";
 import {
   CATEGORIES,
-  QUEST_LEVELS,
-  QUEST_SUGGESTIONS,
+  IDEAS,
   STATUSES,
   adventureToInput,
   emptyAdventureInput,
@@ -99,7 +98,7 @@ export function AdventuresView() {
     );
   }, [all, status, category, query]);
 
-  const unusedSuggestions = QUEST_SUGGESTIONS.filter(
+  const unusedSuggestions = IDEAS.filter(
     (s) => !all.some((a) => a.title.toLowerCase() === s.title.toLowerCase()),
   );
 
@@ -133,14 +132,10 @@ export function AdventuresView() {
   async function complete(a: Adventure) {
     setBusyId(a.id);
     try {
-      const res = await repo.completeAdventure(a.id, todayISO());
-      const bits: string[] = [];
-      if (res.levelUp) bits.push(`The world reached level ${res.levelUp}.`);
-      if (res.unlocked.length)
-        bits.push(`New in the world: ${res.unlocked.map((d) => d.name).join(", ")}.`);
+      await repo.completeAdventure(a.id, todayISO());
       toast({
-        title: `+${res.xpGained} XP · “${a.title}” is done`,
-        body: bits.join(" ") || "Another little memory made.",
+        title: `“${a.title}” is done`,
+        body: "Want to keep a memory of it? A photo makes it grow bigger in the terrarium.",
         icon: <Shrimp mood="happy" className="h-7 w-11 shrink-0" />,
         action: { label: "Keep a memory", onClick: () => router.push(`/memories?from=${a.id}`) },
       });
@@ -284,28 +279,21 @@ export function AdventuresView() {
           className="bg-sage/25 rounded-[1.5rem] border border-white/50 p-5"
         >
           <h2 id="quest-ideas" className="text-lg">
-            Little quest ideas
+            Little ideas
           </h2>
-          <p className="text-forest/70 mt-1 text-sm">
-            Gentle things to try. Quests earn extra XP and help the world grow.
-          </p>
+          <p className="text-forest/70 mt-1 text-sm">Gentle things to try together.</p>
           <ul className="mt-3 flex flex-wrap gap-2">
-            {unusedSuggestions.map((s) => {
-              const xp = QUEST_LEVELS.find((q) => q.key === s.questLevel)?.xp;
-              return (
-                <li key={s.title}>
-                  <button
-                    type="button"
-                    className={btnGhost}
-                    onClick={() =>
-                      openNew({ title: s.title, category: s.category, questLevel: s.questLevel })
-                    }
-                  >
-                    {s.title} <span className="text-forest/60">+{xp} XP</span>
-                  </button>
-                </li>
-              );
-            })}
+            {unusedSuggestions.map((s) => (
+              <li key={s.title}>
+                <button
+                  type="button"
+                  className={btnGhost}
+                  onClick={() => openNew({ title: s.title, category: s.category })}
+                >
+                  {s.title}
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
       )}
@@ -360,9 +348,7 @@ export function AdventuresView() {
       {deleting && (
         <Modal title="Remove this adventure?" onClose={() => setDeleting(null)}>
           <p className="text-forest/80 text-sm">
-            “{deleting.title}” will be removed
-            {deleting.status === "completed" ? ", and its XP will be taken back" : ""}. This
-            can&apos;t be undone.
+            “{deleting.title}” will be removed. Memories you kept from it stay in your scrapbook.
           </p>
           <div className="mt-5 flex justify-end gap-2">
             <button

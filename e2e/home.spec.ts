@@ -6,7 +6,7 @@ test("home shows the terrarium, mascot and demo badge", async ({ page }) => {
   await expect(page.getByTestId("terrarium")).toBeVisible();
   await expect(page.getByTestId("shrimp")).toBeVisible();
   await expect(page.getByTestId("demo-badge")).toContainText("sample data");
-  await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(page.getByText("8 keepsakes")).toBeVisible();
 });
 
 test("the shrimp says hello when clicked", async ({ page }) => {

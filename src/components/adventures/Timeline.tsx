@@ -47,7 +47,6 @@ export function Timeline({
                     a.completedDate ? formatDayLong(a.completedDate) : "",
                     a.location,
                     categoryLabel(a.category),
-                    `+${a.xp} XP`,
                   ]
                     .filter(Boolean)
                     .join(" · ")}

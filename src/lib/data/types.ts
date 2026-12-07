@@ -15,12 +15,10 @@ export interface Decoration {
   x: number;
   /** Rough depth: "back" items sit behind the shrimp's hiding spots. */
   layer: "back" | "mid" | "front";
-  /** Total shared XP at which this decoration appears in the world. */
-  unlockAtXp: number;
-  /** Derived from total XP. */
-  unlocked: boolean;
-  /** Short hint shown for locked decorations. */
-  unlockHint?: string;
+  /** Memories with photos grow bigger keepsakes. */
+  size: "small" | "large";
+  /** The memory this keepsake stands for. Null for the world's starting decorations. */
+  memoryId: string | null;
 }
 
 /** A place in the scene that leads to one of the app's sections. */
@@ -33,14 +31,11 @@ export interface Hotspot {
   y: number;
 }
 
+/** How full the world is. Everything here is counted from the memories themselves. */
 export interface WorldProgress {
-  level: number;
-  /** XP earned within the current level. */
-  xp: number;
-  xpForNextLevel: number;
-  totalXp: number;
-  decorationsUnlocked: number;
-  decorationsTotal: number;
+  memories: number;
+  withPhotos: number;
+  withoutPhotos: number;
 }
 
 export interface World {
@@ -73,9 +68,6 @@ export type AdventureStatus = "wishlist" | "planned" | "completed";
 
 export type AdventureCategory = "food" | "outdoors" | "day-trip" | "creative" | "home" | "other";
 
-/** Optional quest tag: a gentle challenge that earns more XP when completed. */
-export type QuestLevel = "cosy" | "curious" | "bold";
-
 export interface AdventureInput {
   title: string;
   description: string;
@@ -87,7 +79,6 @@ export interface AdventureInput {
   proposedDate: string | null;
   /** Planning notes: what to bring, bookings, ideas. */
   notes: string;
-  questLevel: QuestLevel | null;
 }
 
 export interface Adventure extends AdventureInput {
@@ -95,18 +86,6 @@ export interface Adventure extends AdventureInput {
   createdAt: string;
   /** YYYY-MM-DD, set when completed. */
   completedDate: string | null;
-  /** XP this adventure earns (or earned) on completion. Derived. */
-  xp: number;
-}
-
-export interface CompletionResult {
-  adventure: Adventure;
-  xpGained: number;
-  totalXp: number;
-  /** The new level, if completing this adventure raised it. */
-  levelUp: number | null;
-  /** Decorations that appeared in the world because of this completion. */
-  unlocked: Decoration[];
 }
 
 /* ----------------------------- Memories ----------------------------- */
@@ -131,6 +110,8 @@ export interface MemoryInput {
   /** Resized images as data URLs. Real storage arrives with the backend. */
   photos: string[];
   art: ArtKey | null;
+  /** The object this memory becomes in the terrarium. Null lets the app choose. */
+  keepsake: DecorationKind | null;
 }
 
 export interface Memory extends MemoryInput {

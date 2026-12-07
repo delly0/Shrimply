@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  emptyAdventureInput,
-  isValidDay,
-  validateAdventureInput,
-  xpFor,
-} from "@/lib/data/adventures";
+import { emptyAdventureInput, isValidDay, validateAdventureInput } from "@/lib/data/adventures";
 import { ValidationError } from "@/lib/data/errors";
 
 const valid = () => ({ ...emptyAdventureInput(), title: "Sunset picnic" });
@@ -53,25 +48,15 @@ describe("validateAdventureInput", () => {
     expect(errorsFor({ ...valid(), proposedDate: "2026-13-01" }).proposedDate).toBeTruthy();
   });
 
-  it("rejects unknown categories, statuses and quest levels", () => {
+  it("rejects unknown categories and statuses", () => {
     const bad = (over: Record<string, unknown>) =>
       ({ ...valid(), ...over }) as unknown as ReturnType<typeof valid>;
     expect(errorsFor(bad({ category: "nope" })).category).toBeTruthy();
     expect(errorsFor(bad({ status: "nope" })).status).toBeTruthy();
-    expect(errorsFor(bad({ questLevel: "epic" })).questLevel).toBeTruthy();
   });
 
   it("reports every problem at once", () => {
     const errs = errorsFor({ ...valid(), title: "", link: "nope" });
     expect(Object.keys(errs).sort()).toEqual(["link", "title"]);
-  });
-});
-
-describe("xpFor", () => {
-  it("gives plain adventures a small amount and quests more", () => {
-    expect(xpFor({ questLevel: null })).toBe(10);
-    expect(xpFor({ questLevel: "cosy" })).toBe(20);
-    expect(xpFor({ questLevel: "curious" })).toBe(40);
-    expect(xpFor({ questLevel: "bold" })).toBe(60);
   });
 });

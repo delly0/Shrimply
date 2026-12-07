@@ -1,9 +1,9 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { CATEGORIES, QUEST_LEVELS, STATUSES, xpFor } from "@/lib/data/adventures";
+import { CATEGORIES, STATUSES } from "@/lib/data/adventures";
 import { ValidationError } from "@/lib/data/errors";
-import type { AdventureInput, AdventureStatus, QuestLevel } from "@/lib/data/types";
+import type { AdventureInput, AdventureStatus } from "@/lib/data/types";
 import { Field } from "@/components/ui/Field";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui/styles";
 
@@ -162,33 +162,6 @@ export function AdventureForm({ initial, submitLabel, isCompleted, onSubmit, onC
           {...aria("notes")}
         />
       </Field>
-
-      <fieldset className="border-forest/15 flex flex-col gap-2 rounded-2xl border p-3">
-        <legend className="px-1 text-sm font-medium">
-          Make it a quest? <span className="text-forest/60 font-normal">(optional)</span>
-        </legend>
-        <div className="flex flex-wrap gap-2">
-          {([null, ...QUEST_LEVELS.map((q) => q.key)] as (QuestLevel | null)[]).map((level) => {
-            const meta = QUEST_LEVELS.find((q) => q.key === level);
-            const selected = values.questLevel === level;
-            return (
-              <button
-                key={level ?? "none"}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => set("questLevel", level)}
-                className={`rounded-full border px-3 py-1.5 text-sm transition ${selected ? "border-forest bg-forest text-ivory" : "border-forest/20 hover:bg-water/50"}`}
-              >
-                {meta ? `${meta.label} · ${meta.xp} XP` : "Just an adventure"}
-              </button>
-            );
-          })}
-        </div>
-        <p className="text-forest/60 text-xs">
-          Earns {xpFor(values)} XP when you mark it done.
-          {values.questLevel && ` ${QUEST_LEVELS.find((q) => q.key === values.questLevel)?.hint}.`}
-        </p>
-      </fieldset>
 
       {formError && (
         <p role="alert" className="text-bark text-sm font-medium">

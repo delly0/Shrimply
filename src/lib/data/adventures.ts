@@ -1,11 +1,5 @@
 import { ValidationError } from "./errors";
-import type {
-  Adventure,
-  AdventureCategory,
-  AdventureInput,
-  AdventureStatus,
-  QuestLevel,
-} from "./types";
+import type { Adventure, AdventureCategory, AdventureInput, AdventureStatus } from "./types";
 
 export const CATEGORIES: { key: AdventureCategory; label: string }[] = [
   { key: "food", label: "Food & drink" },
@@ -22,32 +16,15 @@ export const STATUSES: { key: AdventureStatus; label: string }[] = [
   { key: "completed", label: "Completed" },
 ];
 
-/** Quest tags earn extra XP. Plain adventures earn a small, steady amount. */
-export const BASE_XP = 10;
-export const QUEST_LEVELS: { key: QuestLevel; label: string; xp: number; hint: string }[] = [
-  { key: "cosy", label: "Cosy", xp: 20, hint: "Easy and low-key" },
-  { key: "curious", label: "Curious", xp: 40, hint: "A little out of the ordinary" },
-  { key: "bold", label: "Bold", xp: 60, hint: "Something new for both of you" },
+/** Gentle ideas that prefill the form. */
+export const IDEAS: { title: string; category: AdventureCategory }[] = [
+  { title: "Have a picnic", category: "outdoors" },
+  { title: "Make a terrarium together", category: "creative" },
+  { title: "Cook something completely new", category: "home" },
+  { title: "Find a new favourite coffee shop", category: "food" },
+  { title: "Visit somewhere neither of us has been", category: "day-trip" },
+  { title: "Have a board game night", category: "home" },
 ];
-
-/** Gentle ideas that prefill the form as a quest. */
-export const QUEST_SUGGESTIONS: {
-  title: string;
-  category: AdventureCategory;
-  questLevel: QuestLevel;
-}[] = [
-  { title: "Have a picnic", category: "outdoors", questLevel: "cosy" },
-  { title: "Make a terrarium together", category: "creative", questLevel: "curious" },
-  { title: "Cook something completely new", category: "home", questLevel: "bold" },
-  { title: "Find a new favourite coffee shop", category: "food", questLevel: "cosy" },
-  { title: "Visit somewhere neither of us has been", category: "day-trip", questLevel: "bold" },
-  { title: "Have a board game night", category: "home", questLevel: "cosy" },
-];
-
-export function xpFor(input: Pick<AdventureInput, "questLevel">): number {
-  const level = QUEST_LEVELS.find((q) => q.key === input.questLevel);
-  return level ? level.xp : BASE_XP;
-}
 
 export const categoryLabel = (key: AdventureCategory) =>
   CATEGORIES.find((c) => c.key === key)?.label ?? "Other";
@@ -62,7 +39,6 @@ export function emptyAdventureInput(): AdventureInput {
     link: "",
     proposedDate: null,
     notes: "",
-    questLevel: null,
   };
 }
 
@@ -110,20 +86,14 @@ export function validateAdventureInput(input: AdventureInput): AdventureInput {
   if (!STATUSES.some((s) => s.key === value.status)) errors.status = "Pick a status";
   if (value.proposedDate && !isValidDay(value.proposedDate))
     errors.proposedDate = "That date doesn't look right";
-  if (value.questLevel && !QUEST_LEVELS.some((q) => q.key === value.questLevel))
-    errors.questLevel = "Pick a quest level";
 
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return value;
 }
 
-export type StoredAdventure = Omit<Adventure, "xp">;
+export type StoredAdventure = Adventure;
 
-export function withXp(a: StoredAdventure): Adventure {
-  return { ...a, xp: xpFor(a) };
-}
-
-/** The editable fields of an adventure (drops id, timestamps and derived XP). */
+/** The editable fields of an adventure (drops id and timestamps). */
 export function adventureToInput(a: AdventureInput): AdventureInput {
   return {
     title: a.title,
@@ -134,6 +104,5 @@ export function adventureToInput(a: AdventureInput): AdventureInput {
     link: a.link,
     proposedDate: a.proposedDate,
     notes: a.notes,
-    questLevel: a.questLevel,
   };
 }
