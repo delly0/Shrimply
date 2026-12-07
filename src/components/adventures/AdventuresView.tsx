@@ -298,24 +298,24 @@ export function AdventuresView() {
         </section>
       )}
 
-      {repo.mode === "sample" && (
+      {repo.mode === "local" && (
         <footer className="border-forest/10 text-forest/70 flex flex-wrap items-center gap-3 border-t pt-4 text-sm">
-          <span>Demo mode: changes stay in this browser only.</span>
+          <span>For now, everything is saved on this device only.</span>
           {confirmReset ? (
             <>
               <button
                 type="button"
                 className={btnGhost}
                 onClick={() => {
-                  repo.resetToSeed();
+                  repo.clearAll();
                   setConfirmReset(false);
-                  toast({ title: "Demo data reset" });
+                  toast({ title: "Cleared everything on this device" });
                 }}
               >
-                Yes, reset everything
+                Yes, clear everything
               </button>
               <button type="button" className="underline" onClick={() => setConfirmReset(false)}>
-                Keep my changes
+                Keep everything
               </button>
             </>
           ) : (
@@ -324,7 +324,7 @@ export function AdventuresView() {
               className="underline underline-offset-2"
               onClick={() => setConfirmReset(true)}
             >
-              Reset demo data
+              Clear all data on this device
             </button>
           )}
         </footer>

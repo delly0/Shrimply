@@ -22,7 +22,7 @@ import type {
  */
 export interface ShrimplyRepository {
   /** Which backing store this is — useful for a "demo" badge in the UI. */
-  readonly mode: "sample" | "live";
+  readonly mode: "local" | "live";
 
   getWorld(): Promise<World>;
   getSectionSummaries(): Promise<SectionSummary[]>;
@@ -53,9 +53,9 @@ export interface ShrimplyRepository {
 }
 
 /** A repository that can also be reset and re-read; used for demo mode. */
-export interface DemoRepository extends ShrimplyRepository {
+export interface LocalRepository extends ShrimplyRepository {
   /** True if the last attempt to save to browser storage failed (e.g. storage full). */
   readonly saveFailed: boolean;
   reloadFromStorage(): void;
-  resetToSeed(): void;
+  clearAll(): void;
 }

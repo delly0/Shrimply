@@ -376,9 +376,9 @@ export function MemoriesView() {
         </div>
       )}
 
-      {repo.mode === "sample" && (
+      {repo.mode === "local" && (
         <p className="border-forest/10 text-forest/70 border-t pt-4 text-sm">
-          Demo mode: memories and photos stay in this browser only.
+          For now, memories and photos are saved on this device only.
         </p>
       )}
 

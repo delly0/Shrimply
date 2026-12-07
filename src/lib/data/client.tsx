@@ -9,10 +9,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { DemoRepository } from "./repository";
-import { createSampleRepository } from "./sample";
+import type { LocalRepository } from "./repository";
+import { createLocalRepository } from "./local";
 
-const RepoContext = createContext<DemoRepository | null>(null);
+const RepoContext = createContext<LocalRepository | null>(null);
 
 /**
  * Browser-side repository. In demo mode it persists to localStorage, so each
@@ -24,9 +24,9 @@ export function RepositoryProvider({
   repository,
 }: {
   children: ReactNode;
-  repository?: DemoRepository;
+  repository?: LocalRepository;
 }) {
-  const [repo] = useState<DemoRepository>(() => {
+  const [repo] = useState<LocalRepository>(() => {
     if (repository) return repository;
     let storage: Storage | undefined;
     try {
@@ -34,7 +34,7 @@ export function RepositoryProvider({
     } catch {
       storage = undefined; // blocked storage: run in memory
     }
-    const created = createSampleRepository(storage);
+    const created = createLocalRepository(storage);
     // Load saved data up front (browser only). Pages show server-provided data until
     // their first query resolves, so this cannot cause a hydration mismatch.
     created.reloadFromStorage();
@@ -50,7 +50,7 @@ export function RepositoryProvider({
   return <RepoContext.Provider value={repo}>{children}</RepoContext.Provider>;
 }
 
-export function useRepository(): DemoRepository {
+export function useRepository(): LocalRepository {
   const repo = useContext(RepoContext);
   if (!repo) throw new Error("useRepository must be used inside <RepositoryProvider>");
   return repo;
@@ -60,7 +60,7 @@ export function useRepository(): DemoRepository {
  * Runs a repository query and re-runs it whenever the data changes.
  * `initial` is shown until the first result arrives (e.g. server-rendered data).
  */
-export function useRepoQuery<T>(query: (repo: DemoRepository) => Promise<T>, initial?: T) {
+export function useRepoQuery<T>(query: (repo: LocalRepository) => Promise<T>, initial?: T) {
   const repo = useRepository();
   const queryRef = useRef(query);
   useEffect(() => {

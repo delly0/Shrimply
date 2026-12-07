@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getRepository, NotFoundError, ValidationError } from "@/lib/data";
+import { createLocalRepository } from "@/lib/data/local";
 import { emptyAdventureInput } from "@/lib/data/adventures";
 import { emptyMemoryInput } from "@/lib/data/memories";
 import type { StorageLike } from "@/lib/data/memory";
-import { createSampleRepository } from "@/lib/data/sample";
+import { createFixtureRepository } from "./fixtures";
 
 function fakeStorage(): StorageLike & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -21,13 +22,42 @@ const input = (over: Partial<ReturnType<typeof emptyAdventureInput>> = {}) => ({
   ...over,
 });
 
-describe("sample data and derived world", () => {
-  it("getRepository returns the sample repository", () => {
-    expect(getRepository().mode).toBe("sample");
+describe("a new, empty world", () => {
+  it("getRepository returns the local repository, with nothing made up in it", async () => {
+    const repo = getRepository();
+    expect(repo.mode).toBe("local");
+    expect(await repo.listAdventures()).toEqual([]);
+    expect(await repo.listMemories()).toEqual([]);
+    expect(await repo.listAlbums()).toEqual([]);
+    expect(await repo.getRecentActivity()).toEqual([]);
   });
 
+  it("starts with only the scenery, and zero progress", async () => {
+    const world = await getRepository().getWorld();
+    expect(world.progress).toEqual({ memories: 0, withPhotos: 0, withoutPhotos: 0 });
+    expect(world.decorations.every((d) => d.memoryId === null)).toBe(true);
+    expect(world.hotspots).toHaveLength(4);
+  });
+
+  it("says so plainly when there is nothing yet", async () => {
+    const summaries = await getRepository().getSectionSummaries();
+    expect(summaries.find((s) => s.key === "memories")?.blurb).toMatch(/No memories yet/);
+    expect(summaries.find((s) => s.key === "adventures")?.count).toBe(0);
+  });
+
+  it("clearing returns to empty, even from fixture-like saved data", async () => {
+    const storage = fakeStorage();
+    const repo = createLocalRepository(storage);
+    await repo.createAdventure(input({ title: "Mine" }));
+    repo.clearAll();
+    expect(await repo.listAdventures()).toEqual([]);
+    expect(storage.data.size).toBe(0);
+  });
+});
+
+describe("fixture data and derived world", () => {
   it("grows the world from memories, one keepsake each", async () => {
-    const world = await createSampleRepository().getWorld();
+    const world = await createFixtureRepository().getWorld();
     expect(world.progress).toEqual({ memories: 8, withPhotos: 0, withoutPhotos: 8 });
     const kept = world.decorations.filter((d) => d.memoryId);
     expect(kept).toHaveLength(8);
@@ -36,13 +66,13 @@ describe("sample data and derived world", () => {
   });
 
   it("has a hotspot for each section and summaries that match", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const [world, summaries] = await Promise.all([repo.getWorld(), repo.getSectionSummaries()]);
     expect(world.hotspots.map((h) => h.section).sort()).toEqual(summaries.map((s) => s.key).sort());
   });
 
   it("does not leak shared state between calls", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const a = await repo.getWorld();
     a.name = "mutated";
     expect((await repo.getWorld()).name).toBe("Our World");
@@ -52,7 +82,7 @@ describe("sample data and derived world", () => {
   });
 
   it("respects the activity limit and sorts newest first", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const items = await repo.getRecentActivity(3);
     expect(items).toHaveLength(3);
     const dates = items.map((i) => i.at);
@@ -62,7 +92,7 @@ describe("sample data and derived world", () => {
 
 describe("adventure CRUD", () => {
   it("creates, trims and lists newest first", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const created = await repo.createAdventure(input({ title: "  Lantern walk  " }));
     expect(created.title).toBe("Lantern walk");
     expect(created.completedDate).toBeNull();
@@ -70,7 +100,7 @@ describe("adventure CRUD", () => {
   });
 
   it("rejects invalid input without changing anything", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const before = (await repo.listAdventures()).length;
     await expect(repo.createAdventure(input({ title: " " }))).rejects.toBeInstanceOf(
       ValidationError,
@@ -80,12 +110,12 @@ describe("adventure CRUD", () => {
 
   it("will not create something already completed (XP is earned by completing)", async () => {
     await expect(
-      createSampleRepository().createAdventure(input({ status: "completed" })),
+      createFixtureRepository().createAdventure(input({ status: "completed" })),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("updates fields and validates the merged result", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const updated = await repo.updateAdventure("a9", {
       title: "Stargazing",
       status: "planned",
@@ -103,18 +133,18 @@ describe("adventure CRUD", () => {
 
   it("will not complete through update()", async () => {
     await expect(
-      createSampleRepository().updateAdventure("a9", { status: "completed" }),
+      createFixtureRepository().updateAdventure("a9", { status: "completed" }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("reopening a completed adventure clears its date", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const reopened = await repo.updateAdventure("a1", { status: "planned" });
     expect(reopened.completedDate).toBeNull();
   });
 
   it("deletes, and reports unknown ids", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     await repo.deleteAdventure("a9");
     expect((await repo.listAdventures()).some((a) => a.id === "a9")).toBe(false);
     await expect(repo.deleteAdventure("a9")).rejects.toBeInstanceOf(NotFoundError);
@@ -129,27 +159,27 @@ describe("adventure CRUD", () => {
 
 describe("completing adventures", () => {
   it("marks it done with the given date", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const done = await repo.completeAdventure("a10", "2026-12-06");
     expect(done).toMatchObject({ status: "completed", completedDate: "2026-12-06" });
   });
 
   it("does not grow the world by itself; only kept memories do", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const before = (await repo.getWorld()).decorations.length;
     await repo.completeAdventure("a10", "2026-12-06");
     expect((await repo.getWorld()).decorations).toHaveLength(before);
   });
 
   it("is idempotent", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     await repo.completeAdventure("a9", "2026-12-06");
     const again = await repo.completeAdventure("a9", "2026-12-07");
     expect(again.completedDate).toBe("2026-12-06");
   });
 
   it("updates summaries and activity", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const before = (await repo.getSectionSummaries()).find((s) => s.key === "adventures")!;
     await repo.completeAdventure("a9", "2026-12-06");
     const after = (await repo.getSectionSummaries()).find((s) => s.key === "adventures")!;
@@ -166,11 +196,11 @@ describe("persistence and change notifications", () => {
   });
 
   it("saves changes and a new repository can read them back", async () => {
-    const a = createSampleRepository(storage);
+    const a = createFixtureRepository(storage);
     await a.createAdventure(input({ title: "Saved one" }));
     await a.completeAdventure("a9", "2026-12-06");
 
-    const b = createSampleRepository(storage);
+    const b = createFixtureRepository(storage);
     b.reloadFromStorage();
     const titles = (await b.listAdventures()).map((x) => x.title);
     expect(titles).toContain("Saved one");
@@ -178,12 +208,12 @@ describe("persistence and change notifications", () => {
   });
 
   it("keeps the seed if saved data is corrupt or the wrong shape", async () => {
-    storage.setItem("shrimply:demo:v1", "{not json");
-    const a = createSampleRepository(storage);
+    storage.setItem("shrimply:local:v1", "{not json");
+    const a = createFixtureRepository(storage);
     a.reloadFromStorage();
     expect((await a.listAdventures()).length).toBe(11);
 
-    storage.setItem("shrimply:demo:v1", JSON.stringify({ adventures: [{ nope: true }] }));
+    storage.setItem("shrimply:local:v1", JSON.stringify({ adventures: [{ nope: true }] }));
     a.reloadFromStorage();
     expect((await a.listAdventures()).length).toBe(11);
   });
@@ -200,14 +230,14 @@ describe("persistence and change notifications", () => {
         throw new Error("blocked");
       },
     };
-    const repo = createSampleRepository(broken);
+    const repo = createFixtureRepository(broken);
     repo.reloadFromStorage();
     await expect(repo.createAdventure(input())).resolves.toBeTruthy();
-    expect(() => repo.resetToSeed()).not.toThrow();
+    expect(() => repo.clearAll()).not.toThrow();
   });
 
   it("notifies subscribers on change and stops after unsubscribe", async () => {
-    const repo = createSampleRepository(storage);
+    const repo = createFixtureRepository(storage);
     const listener = vi.fn();
     const off = repo.subscribe(listener);
     await repo.createAdventure(input());
@@ -220,11 +250,11 @@ describe("persistence and change notifications", () => {
   });
 
   it("resets to the seed and clears saved data", async () => {
-    const repo = createSampleRepository(storage);
+    const repo = createFixtureRepository(storage);
     await repo.deleteAdventure("a9");
     const listener = vi.fn();
     repo.subscribe(listener);
-    repo.resetToSeed();
+    repo.clearAll();
     expect(listener).toHaveBeenCalled();
     expect(storage.data.size).toBe(0);
     expect((await repo.listAdventures()).length).toBe(11);
@@ -238,11 +268,11 @@ describe("keepsakes in the terrarium", () => {
     ...over,
   });
   const photo = "data:image/jpeg;base64,AAAA";
-  const keepsakeOf = async (repo: ReturnType<typeof createSampleRepository>, id: string) =>
+  const keepsakeOf = async (repo: ReturnType<typeof createFixtureRepository>, id: string) =>
     (await repo.getWorld()).decorations.find((d) => d.memoryId === id);
 
   it("adds a keepsake when a memory is kept, and removes it when the memory goes", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const m = await repo.createMemory(memory());
     expect(await keepsakeOf(repo, m.id)).toMatchObject({ name: "Lantern walk", size: "small" });
     await repo.deleteMemory(m.id);
@@ -250,7 +280,7 @@ describe("keepsakes in the terrarium", () => {
   });
 
   it("grows bigger with a photo", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const m = await repo.createMemory(memory({ photos: [photo] }));
     expect((await keepsakeOf(repo, m.id))?.size).toBe("large");
     await repo.updateMemory(m.id, { photos: [] });
@@ -258,7 +288,7 @@ describe("keepsakes in the terrarium", () => {
   });
 
   it("uses the chosen object, else one picked from the artwork", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const picked = await repo.createMemory(memory({ keepsake: "lantern", art: "fern" }));
     expect((await keepsakeOf(repo, picked.id))?.kind).toBe("lantern");
     const auto = await repo.createMemory(memory({ art: "fern" }));
@@ -268,7 +298,7 @@ describe("keepsakes in the terrarium", () => {
   });
 
   it("never moves existing keepsakes when a new one is added", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const before = (await repo.getWorld()).decorations;
     await repo.createMemory(memory());
     const after = (await repo.getWorld()).decorations;
@@ -278,12 +308,12 @@ describe("keepsakes in the terrarium", () => {
 
   it("rejects an unknown keepsake", async () => {
     await expect(
-      createSampleRepository().createMemory(memory({ keepsake: "spaceship" as never })),
+      createFixtureRepository().createMemory(memory({ keepsake: "spaceship" as never })),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("counts memories still waiting for a photo", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     await repo.createMemory(memory({ photos: [photo] }));
     expect((await repo.getWorld()).progress).toEqual({
       memories: 9,

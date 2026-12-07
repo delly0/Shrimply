@@ -12,7 +12,7 @@ import {
   validateAlbumInput,
   validateMemoryInput,
 } from "./memories";
-import type { DemoRepository } from "./repository";
+import type { LocalRepository } from "./repository";
 import type {
   ActivityItem,
   Album,
@@ -31,7 +31,7 @@ export interface StorageLike {
 }
 
 export interface MemoryRepositoryOptions {
-  mode: "sample" | "live";
+  mode: "local" | "live";
   world: { name: string; tagline: string; season: Season };
   /** Decorations that are always in the world; memories add their own keepsakes. */
   decorations: Decoration[];
@@ -99,8 +99,8 @@ function isAlbumList(v: unknown): v is Album[] {
  * state. Everything else (XP, level, unlocked decorations, summaries, activity)
  * is derived from them on read, so nothing can drift out of sync.
  */
-export function createMemoryRepository(opts: MemoryRepositoryOptions): DemoRepository {
-  const key = opts.storageKey ?? "shrimply:demo:v1";
+export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepository {
+  const key = opts.storageKey ?? "shrimply:local:v1";
   let adventures: StoredAdventure[] = clone(opts.adventures);
   let memories: Memory[] = clone(opts.memories);
   let albums: Album[] = clone(opts.albums);
@@ -154,7 +154,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): DemoRepos
   const byNewest = (a: Memory, b: Memory) =>
     a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1;
 
-  const repo: DemoRepository = {
+  const repo: LocalRepository = {
     mode: opts.mode,
 
     get saveFailed() {
@@ -353,7 +353,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): DemoRepos
       }
     },
 
-    resetToSeed() {
+    clearAll() {
       adventures = clone(opts.adventures);
       memories = clone(opts.memories);
       albums = clone(opts.albums);

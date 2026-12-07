@@ -1,29 +1,13 @@
-import { createMemoryRepository, type StorageLike } from "./memory";
-import type { DemoRepository } from "./repository";
-import type { StoredAdventure } from "./adventures";
-import type { ActivityItem, Album, Decoration, Hotspot, Memory, SectionSummary } from "./types";
+import { createMemoryRepository, type StorageLike } from "@/lib/data/memory";
+import { WORLD_BASE } from "@/lib/data/local";
+import type { LocalRepository } from "@/lib/data/repository";
+import type { StoredAdventure } from "@/lib/data/adventures";
+import type { ActivityItem, Album, Memory, SectionSummary } from "@/lib/data/types";
 
-/** Entirely fictional demo content: safe to show publicly. */
-
-const decorations: Decoration[] = [
-  {
-    id: "d1",
-    kind: "driftwood",
-    name: "Old driftwood",
-    x: 22,
-    layer: "back",
-    size: "large",
-    memoryId: null,
-  },
-  { id: "d2", kind: "fern", name: "Curly fern", x: 8, layer: "mid", size: "large", memoryId: null },
-];
-
-const hotspots: Hotspot[] = [
-  { id: "h1", section: "adventures", label: "Adventures", x: 22, y: 38 },
-  { id: "h2", section: "memories", label: "Memories", x: 52, y: 62 },
-  { id: "h3", section: "notes", label: "Little Notes", x: 38, y: 24 },
-  { id: "h4", section: "collections", label: "Collections", x: 76, y: 52 },
-];
+/**
+ * Entirely fictional test data. The app itself starts empty; tests (unit and
+ * browser) use this to have something to filter, open and edit.
+ */
 
 const base = {
   description: "",
@@ -258,17 +242,13 @@ const otherActivity: ActivityItem[] = [
   { id: "n1", section: "notes", text: "A new little note was tucked away", at: "2026-12-04" },
 ];
 
-/**
- * The demo repository. Without `storage` it is a fresh, read-friendly copy of the
- * seed (used for server rendering). With `storage` (the browser's localStorage)
- * each visitor gets their own private sandbox that survives reloads.
- */
-export function createSampleRepository(storage?: StorageLike): DemoRepository {
+/** What the browser stores for the fixture, for seeding localStorage in e2e tests. */
+export const fixtureState = { adventures, memories, albums };
+
+export function createFixtureRepository(storage?: StorageLike): LocalRepository {
   return createMemoryRepository({
-    mode: "sample",
-    world: { name: "Our World", tagline: "A little world of our own.", season: "autumn" },
-    decorations,
-    hotspots,
+    mode: "local",
+    ...WORLD_BASE,
     adventures,
     memories,
     albums,

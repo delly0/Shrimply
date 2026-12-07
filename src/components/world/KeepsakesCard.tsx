@@ -15,8 +15,9 @@ export function KeepsakesCard({ progress }: { progress: World["progress"] }) {
         </span>
       </div>
       <p className="text-forest/80 text-sm">
-        Every memory you keep adds something to the terrarium. {withPhotos} with a photo grew
-        bigger.
+        {memories === 0
+          ? "Nothing here yet. Keep your first memory and the terrarium starts to fill."
+          : `Every memory you keep adds something to the terrarium. ${withPhotos} with a photo grew bigger.`}
       </p>
       {withoutPhotos > 0 && (
         <p className="text-forest/70 text-sm">

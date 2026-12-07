@@ -12,7 +12,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { Nav } from "@/components/Nav";
 import { emptyMemoryInput } from "@/lib/data/memories";
 import { RepositoryProvider } from "@/lib/data/client";
-import { createSampleRepository } from "@/lib/data/sample";
+import { createFixtureRepository } from "./fixtures";
 import { SECTIONS } from "@/lib/sections";
 
 let pathname = "/";
@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 function renderWithRepo(ui: ReactNode) {
-  const repo = createSampleRepository();
+  const repo = createFixtureRepository();
   const utils = render(
     <RepositoryProvider repository={repo}>
       <ToastProvider>{ui}</ToastProvider>
@@ -48,7 +48,7 @@ describe("Shrimp", () => {
 
 describe("Terrarium", () => {
   it("renders a link per section and greets when the shrimp is clicked", async () => {
-    const world = await createSampleRepository().getWorld();
+    const world = await createFixtureRepository().getWorld();
     render(<Terrarium world={world} />);
     for (const h of world.hotspots) {
       expect(screen.getByRole("link", { name: h.label })).toHaveAttribute("href", `/${h.section}`);
@@ -61,7 +61,7 @@ describe("Terrarium", () => {
   });
 
   it("draws a keepsake per memory, each linking to its memory", async () => {
-    const world = await createSampleRepository().getWorld();
+    const world = await createFixtureRepository().getWorld();
     const { container } = render(<Terrarium world={world} />);
     expect(container.querySelectorAll("[data-memory]")).toHaveLength(8);
     expect(screen.getAllByTestId("keepsake")).toHaveLength(8);
@@ -72,7 +72,7 @@ describe("Terrarium", () => {
   });
 
   it("draws keepsakes from photo memories larger", async () => {
-    const world = await createSampleRepository().getWorld();
+    const world = await createFixtureRepository().getWorld();
     world.decorations[2] = { ...world.decorations[2], size: "large" };
     const { container } = render(<Terrarium world={world} />);
     expect(container.querySelectorAll('[data-size="large"]').length).toBeGreaterThan(0);
@@ -109,7 +109,7 @@ describe("Nav", () => {
 
 describe("HomeView", () => {
   it("grows when a memory is kept elsewhere in the app", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const [world, summaries, activity] = await Promise.all([
       repo.getWorld(),
       repo.getSectionSummaries(),
@@ -271,13 +271,13 @@ describe("AdventuresView", () => {
     expect(options).toEqual(["Wishlist", "Planned"]);
   });
 
-  it("resets demo data after confirmation", async () => {
+  it("clears everything on this device after confirmation", async () => {
     const user = userEvent.setup();
     const { repo } = renderWithRepo(<AdventuresView />);
     await screen.findByText("Ramen night");
     await repo.deleteAdventure("a11");
-    await user.click(await screen.findByRole("button", { name: "Reset demo data" }));
-    await user.click(screen.getByRole("button", { name: "Yes, reset everything" }));
+    await user.click(await screen.findByRole("button", { name: "Clear all data on this device" }));
+    await user.click(screen.getByRole("button", { name: "Yes, clear everything" }));
     expect(await screen.findByText("Ramen night")).toBeInTheDocument();
   });
 });

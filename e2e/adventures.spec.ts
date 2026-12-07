@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { seed } from "./seed";
 
 const card = (page: Page, title: string) =>
   page.getByTestId("adventure-card").filter({ hasText: title });
@@ -12,6 +13,7 @@ async function addAdventure(page: Page, title: string) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await seed(page);
   await page.goto("/adventures");
   await expect(card(page, "Night markets")).toBeVisible();
 });
@@ -100,15 +102,15 @@ test("Escape closes dialogs and focus returns to the button", async ({ page }) =
   await expect(add).toBeFocused();
 });
 
-test("demo data can be reset", async ({ page }) => {
+test("everything on this device can be cleared", async ({ page }) => {
   await addAdventure(page, "Temporary idea");
   await expect(card(page, "Temporary idea")).toBeVisible();
-  await page.getByRole("button", { name: "Reset demo data" }).click();
-  await page.getByRole("button", { name: "Yes, reset everything" }).click();
+  await page.getByRole("button", { name: "Clear all data on this device" }).click();
+  await page.getByRole("button", { name: "Yes, clear everything" }).click();
   await expect(card(page, "Temporary idea")).toHaveCount(0);
   await page.reload();
-  await expect(card(page, "Night markets")).toBeVisible();
-  await expect(card(page, "Temporary idea")).toHaveCount(0);
+  await expect(page.getByTestId("empty-state")).toBeVisible();
+  await expect(card(page, "Night markets")).toHaveCount(0);
 });
 
 test("the page does not scroll sideways", async ({ page }) => {

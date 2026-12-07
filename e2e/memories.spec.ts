@@ -1,9 +1,11 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { seed } from "./seed";
 
 const cards = (page: Page) => page.getByTestId("memory-card");
 
 test.beforeEach(async ({ page }) => {
+  await seed(page);
   await page.goto("/memories");
   await expect(cards(page)).toHaveCount(8);
 });
@@ -31,7 +33,7 @@ test("opens a memory and links to its adventure", async ({ page }) => {
   await expect(dialog).toBeHidden();
 });
 
-test("keeps a memory with a photo, and it survives reload and reset", async ({ page }) => {
+test("keeps a memory with a photo, and it survives reload and can be cleared", async ({ page }) => {
   await page.getByRole("button", { name: "Keep a memory" }).click();
   const dialog = page.getByRole("dialog", { name: "Keep a memory" });
   await dialog.getByRole("button", { name: "Keep it" }).click();
@@ -55,10 +57,11 @@ test("keeps a memory with a photo, and it survives reload and reset", async ({ p
 
   // Reset lives on the adventures page.
   await page.goto("/adventures");
-  await page.getByRole("button", { name: "Reset demo data" }).click();
-  await page.getByRole("button", { name: "Yes, reset everything" }).click();
+  await page.getByRole("button", { name: "Clear all data on this device" }).click();
+  await page.getByRole("button", { name: "Yes, clear everything" }).click();
   await page.goto("/memories");
-  await expect(cards(page)).toHaveCount(8);
+  await expect(page.getByTestId("empty-state")).toBeVisible();
+  await expect(cards(page)).toHaveCount(0);
 });
 
 test("creates and deletes an album, keeping its memories", async ({ page }) => {

@@ -1,11 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { seed } from "./seed";
 
-test("home shows the terrarium, mascot and demo badge", async ({ page }) => {
+test.beforeEach(async ({ page }) => {
+  await seed(page);
+});
+
+test("home shows the terrarium, mascot and storage note", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Our World", level: 1 })).toBeVisible();
   await expect(page.getByTestId("terrarium")).toBeVisible();
   await expect(page.getByTestId("shrimp")).toBeVisible();
-  await expect(page.getByTestId("demo-badge")).toContainText("sample data");
+  await expect(page.getByTestId("storage-badge")).toContainText("this device only");
   await expect(page.getByText("8 keepsakes")).toBeVisible();
 });
 

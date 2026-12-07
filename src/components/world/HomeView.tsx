@@ -39,12 +39,12 @@ export function HomeView({ initialWorld, initialSummaries, initialActivity }: Pr
           <h1 className="text-4xl font-medium md:text-5xl">{world.name}</h1>
           <p className="font-hand text-fern mt-1 text-2xl">{world.tagline}</p>
         </div>
-        {repo.mode === "sample" && (
+        {repo.mode === "local" && (
           <span
             className="border-terracotta/40 bg-terracotta/15 text-bark rounded-full border px-3 py-1 text-xs tracking-wide"
-            data-testid="demo-badge"
+            data-testid="storage-badge"
           >
-            Demo · sample data
+            Saved on this device only
           </span>
         )}
       </header>
@@ -55,6 +55,11 @@ export function HomeView({ initialWorld, initialSummaries, initialActivity }: Pr
         <KeepsakesCard progress={world.progress} />
         <Glass as="section">
           <h2 className="mb-3 text-lg">Lately, in the world</h2>
+          {activity.length === 0 && (
+            <p className="text-forest/70 text-sm">
+              Nothing yet. The first memory you keep will show up here.
+            </p>
+          )}
           <ul className="flex flex-col gap-3">
             {activity.map((a) => (
               <li key={a.id} className="flex items-start gap-3 text-sm">

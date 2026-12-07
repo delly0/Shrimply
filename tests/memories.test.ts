@@ -8,7 +8,7 @@ import {
   validateMemoryInput,
 } from "@/lib/data/memories";
 import type { StorageLike } from "@/lib/data/memory";
-import { createSampleRepository } from "@/lib/data/sample";
+import { createFixtureRepository } from "./fixtures";
 
 const refs = { albumIds: new Set(["al1"]), completedAdventureIds: new Set(["a1"]) };
 const valid = () => ({ ...emptyMemoryInput("2026-12-01"), title: "Lantern walk" });
@@ -96,7 +96,7 @@ const input = (over: Partial<ReturnType<typeof valid>> = {}) => ({ ...valid(), .
 
 describe("memories in the repository", () => {
   it("starts with seeded memories, newest first, and derives the summary", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const list = await repo.listMemories();
     expect(list).toHaveLength(8);
     const dates = list.map((m) => m.date);
@@ -106,7 +106,7 @@ describe("memories in the repository", () => {
   });
 
   it("creates a memory, validates, and shows up in summary and activity", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const created = await repo.createMemory(
       input({ title: "Lantern walk", date: "2026-12-06", albumId: "al2" }),
     );
@@ -121,7 +121,7 @@ describe("memories in the repository", () => {
   });
 
   it("only links to completed adventures", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     await expect(repo.createMemory(input({ adventureId: "a9" }))).rejects.toBeInstanceOf(
       ValidationError,
     ); // wishlist
@@ -129,7 +129,7 @@ describe("memories in the repository", () => {
   });
 
   it("updates, keeps an existing link even if the adventure is reopened, and 404s", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     await repo.updateAdventure("a1", { status: "planned" }); // reopen the picnic
     const updated = await repo.updateMemory("m1", { caption: "Still lovely" });
     expect(updated).toMatchObject({ caption: "Still lovely", adventureId: "a1" });
@@ -141,14 +141,14 @@ describe("memories in the repository", () => {
   });
 
   it("deletes a memory", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     await repo.deleteMemory("m8");
     expect((await repo.listMemories()).some((m) => m.id === "m8")).toBe(false);
     await expect(repo.deleteMemory("m8")).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("deleting an adventure keeps its memories but removes the link", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     await repo.deleteAdventure("a1");
     const picnic = (await repo.listMemories()).find((m) => m.id === "m1");
     expect(picnic).toBeTruthy();
@@ -158,7 +158,7 @@ describe("memories in the repository", () => {
 
 describe("albums", () => {
   it("lists, creates (unique names) and deletes", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     expect((await repo.listAlbums()).map((a) => a.name)).toEqual([
       "Little trips",
       "Home days",
@@ -172,7 +172,7 @@ describe("albums", () => {
   });
 
   it("deleting an album keeps its memories", async () => {
-    const repo = createSampleRepository();
+    const repo = createFixtureRepository();
     const before = (await repo.listMemories()).length;
     await repo.deleteAlbum("al1");
     const after = await repo.listMemories();
@@ -200,10 +200,10 @@ describe("persistence of memories", () => {
   });
 
   it("saves and reloads memories and albums", async () => {
-    const a = createSampleRepository(storage);
+    const a = createFixtureRepository(storage);
     await a.createAlbum({ name: "Winter", description: "" });
     await a.createMemory(input({ title: "Saved memory", photos: [png] }));
-    const b = createSampleRepository(storage);
+    const b = createFixtureRepository(storage);
     b.reloadFromStorage();
     const mems = await b.listMemories();
     expect(mems.find((m) => m.title === "Saved memory")?.photos).toEqual([png]);
@@ -211,20 +211,20 @@ describe("persistence of memories", () => {
   });
 
   it("loads data saved by the earlier version (adventures only) and keeps seeded memories", async () => {
-    const older = createSampleRepository();
+    const older = createFixtureRepository();
     storage.setItem(
-      "shrimply:demo:v1",
+      "shrimply:local:v1",
       JSON.stringify({ adventures: await older.listAdventures() }),
     );
-    const repo = createSampleRepository(storage);
+    const repo = createFixtureRepository(storage);
     repo.reloadFromStorage();
     expect(await repo.listMemories()).toHaveLength(8);
   });
 
   it("ignores a wrongly shaped memories entry without losing the rest", async () => {
-    const repo = createSampleRepository(storage);
+    const repo = createFixtureRepository(storage);
     storage.setItem(
-      "shrimply:demo:v1",
+      "shrimply:local:v1",
       JSON.stringify({ memories: [{ nope: true }], albums: "x" }),
     );
     repo.reloadFromStorage();
@@ -240,17 +240,17 @@ describe("persistence of memories", () => {
       },
       removeItem: () => {},
     };
-    const repo = createSampleRepository(full);
+    const repo = createFixtureRepository(full);
     expect(repo.saveFailed).toBe(false);
     const created = await repo.createMemory(input({ title: "Too big", date: "2026-12-20" }));
     expect(repo.saveFailed).toBe(true);
     expect((await repo.listMemories())[0].id).toBe(created.id);
-    repo.resetToSeed();
+    repo.clearAll();
     expect(repo.saveFailed).toBe(false);
   });
 
   it("notifies subscribers for memory and album changes", async () => {
-    const repo = createSampleRepository(storage);
+    const repo = createFixtureRepository(storage);
     const listener = vi.fn();
     repo.subscribe(listener);
     const m = await repo.createMemory(input());
