@@ -32,7 +32,9 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 <img src="docs/screenshots/memories-desktop.png" alt="Memories scrapbook" width="640" />
 
-**Milestone 3b: memories grow the terrarium.** There are no points. Every kept memory adds a keepsake to the home terrarium (an object picked from its artwork, or chosen by you), and a memory with a photo grows a bigger one. Keepsakes link back to their memory, and the home card gently notes how many memories are still waiting for a photo.
+**Milestone 3b: memories grow the terrarium.** There are no points. Every kept memory adds a keepsake to the home terrarium (an object picked from its artwork, or chosen by you), and a memory with a photo grows a bigger one. Keepsakes link back to their memory, and the home card just counts them. There are no photo prompts.
+
+**Milestone 5: arranging the terrarium.** Press Arrange on the home terrarium, then drag a keepsake (or focus it and use the arrow keys) to place it; further back is smaller and higher. Positions are saved per memory (`terrarium_x/y`, migration 0003), both of you see moves live, and Put them back returns everything to automatic placement.
 
 **Milestone 4: shared accounts.** Sign in, start or join a world with an invite code, choose a display name, and share everything live; memories show who kept them. Photos are stored privately per world.
 

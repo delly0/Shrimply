@@ -60,7 +60,7 @@ const createWorld = async (user: string) =>
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(PRELUDE);
-  for (const file of ["0001_init.sql", "0002_display_names.sql"]) {
+  for (const file of ["0001_init.sql", "0002_display_names.sql", "0003_keepsake_placement.sql"]) {
     await db.exec(readFileSync(join(__dirname, "../supabase/migrations", file), "utf8"));
   }
   for (const id of [ALICE, BEN, CARA])
@@ -298,9 +298,35 @@ describe("display names", () => {
     ).rejects.toThrow(/check constraint/);
   });
 
+  it("lets either member place a keepsake, keeps strangers out, and checks the values", async () => {
+    const mem = (await as<{ id: string }>(ALICE, "select id from memories limit 1"))[0].id;
+    await as(BEN, "update memories set terrarium_x = 40, terrarium_y = 70 where id = $1", [mem]);
+    expect(
+      await as(ALICE, "select terrarium_x, terrarium_y from memories where id = $1", [mem]),
+    ).toEqual([{ terrarium_x: 40, terrarium_y: 70 }]);
+    // someone outside the world changes nothing
+    await as(CARA, "update memories set terrarium_x = 1, terrarium_y = 1");
+    expect(
+      (
+        await as<{ terrarium_x: number }>(ALICE, "select terrarium_x from memories where id = $1", [
+          mem,
+        ])
+      )[0].terrarium_x,
+    ).toBe(40);
+    await expect(
+      as(ALICE, "update memories set terrarium_x = 101, terrarium_y = 5 where id = $1", [mem]),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      as(ALICE, "update memories set terrarium_x = 5, terrarium_y = null where id = $1", [mem]),
+    ).rejects.toThrow(/check constraint/);
+  });
+
   it("is safe to run the migration again", async () => {
     await db.exec(
       readFileSync(join(__dirname, "../supabase/migrations/0002_display_names.sql"), "utf8"),
+    );
+    await db.exec(
+      readFileSync(join(__dirname, "../supabase/migrations/0003_keepsake_placement.sql"), "utf8"),
     );
   });
 });

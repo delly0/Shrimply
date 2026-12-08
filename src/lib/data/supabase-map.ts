@@ -34,6 +34,8 @@ export interface MemoryRow {
   photo_paths: string[];
   art: ArtKey | null;
   keepsake: DecorationKind | null;
+  terrarium_x?: number | null;
+  terrarium_y?: number | null;
   created_at: string;
   created_by?: string | null;
 }
@@ -83,6 +85,8 @@ export const toMemory = (r: MemoryRow, urls: ReadonlyMap<string, string>): Memor
   photos: (r.photo_paths ?? []).flatMap((p) => (urls.has(p) ? [urls.get(p)!] : [])),
   art: r.art,
   keepsake: r.keepsake,
+  placement:
+    r.terrarium_x != null && r.terrarium_y != null ? { x: r.terrarium_x, y: r.terrarium_y } : null,
   createdAt: r.created_at,
   createdBy: r.created_by ?? null,
 });

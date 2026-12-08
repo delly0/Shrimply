@@ -13,6 +13,11 @@ export interface Decoration {
   name: string;
   /** Position in the terrarium scene, as a 0–100 percentage of its width. */
   x: number;
+  /**
+   * Where the pair put it, front to back: 0 is the far back of the tank, 100 the glass.
+   * Absent for automatically placed items.
+   */
+  y?: number;
   /** Rough depth: "back" items sit behind the shrimp's hiding spots. */
   layer: "back" | "mid" | "front";
   /** Memories with photos grow bigger keepsakes. */
@@ -114,9 +119,17 @@ export interface MemoryInput {
   keepsake: DecorationKind | null;
 }
 
+/** A spot the pair chose in the terrarium: x across (0-100), y front to back (0-100). */
+export interface Placement {
+  x: number;
+  y: number;
+}
+
 export interface Memory extends MemoryInput {
   id: string;
   createdAt: string;
+  /** Where its keepsake sits in the terrarium. Null means the app places it. */
+  placement?: Placement | null;
   /** Who kept it (a member's user id). Unknown for memories kept on-device. */
   createdBy?: string | null;
 }

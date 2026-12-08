@@ -8,6 +8,7 @@ import {
   memoryToInput,
   validateAlbumInput,
   validateMemoryInput,
+  validatePlacement,
 } from "./memories";
 import type { ShrimplyRepository } from "./repository";
 import {
@@ -319,6 +320,21 @@ export function createSupabaseRepository(
         await removePhotos(uploaded);
         throw e;
       }
+    },
+
+    async moveKeepsake(id, placement) {
+      const spot = validatePlacement(placement);
+      const [saved] = await must<MemoryRow[]>(
+        client
+          .from("memories")
+          .update({ terrarium_x: spot?.x ?? null, terrarium_y: spot?.y ?? null })
+          .eq("world_id", worldId)
+          .eq("id", id)
+          .select(),
+      );
+      if (!saved) throw new NotFoundError("Memory", id);
+      notify();
+      return toMemory(saved, await sign(saved.photo_paths));
     },
 
     async deleteMemory(id) {

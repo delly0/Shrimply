@@ -1,7 +1,7 @@
 import { ValidationError } from "./errors";
 import { isValidDay } from "./adventures";
-import { KEEPSAKE_KINDS } from "./world";
-import type { AlbumInput, ArtKey, Memory, MemoryInput } from "./types";
+import { KEEPSAKE_KINDS, clampPlacement } from "./world";
+import type { AlbumInput, ArtKey, Memory, MemoryInput, Placement } from "./types";
 
 export const ART_KEYS: ArtKey[] = ["fern", "shell", "mug", "moon", "jar", "leaf", "pot", "sun"];
 
@@ -106,6 +106,15 @@ export function validateAlbumInput(input: AlbumInput, existingNames: string[]): 
     errors.description = `Keep it under ${LIMITS.albumDescription} characters`;
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return value;
+}
+
+/** A keepsake's spot: whole numbers 0-100 (across, front to back), or null for automatic. */
+export function validatePlacement(p: Placement | null): Placement | null {
+  if (p === null) return null;
+  const ok = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100;
+  if (!ok(p.x) || !ok(p.y))
+    throw new ValidationError({ placement: "That spot is outside the terrarium" });
+  return clampPlacement({ x: p.x, y: p.y });
 }
 
 /** The editable fields of a stored memory. */

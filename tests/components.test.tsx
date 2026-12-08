@@ -71,6 +71,35 @@ describe("Terrarium", () => {
     );
   });
 
+  it("arranges keepsakes with the keyboard, and can put them back", async () => {
+    const world = await createFixtureRepository().getWorld();
+    const onMove = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(<Terrarium world={world} onMove={onMove} />);
+    expect(screen.queryByTestId("keepsake-handle")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Arrange" }));
+    expect(screen.getAllByTestId("keepsake-handle")).toHaveLength(8);
+    expect(screen.queryByText("Put them back")).toBeNull();
+
+    const d = world.decorations.find((x) => x.name === "Glasshouse day")!;
+    screen.getByRole("button", { name: "Move Glasshouse day" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(onMove).toHaveBeenLastCalledWith("m4", { x: d.x + 2, y: 85 });
+    await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+    expect(onMove).toHaveBeenLastCalledWith("m4", { x: d.x - 8, y: 85 });
+
+    const placed = world.decorations.map((x) => (x.memoryId === "m4" ? { ...x, y: 90 } : x));
+    rerender(<Terrarium world={{ ...world, decorations: placed }} onMove={onMove} />);
+    await userEvent.click(screen.getByText("Put them back"));
+    expect(onMove).toHaveBeenLastCalledWith("m4", null);
+    await userEvent.click(screen.getByRole("button", { name: "Done arranging" }));
+    expect(screen.getAllByTestId("keepsake")).toHaveLength(8);
+  });
+
+  it("offers no arranging when it cannot save", async () => {
+    render(<Terrarium world={await createFixtureRepository().getWorld()} />);
+    expect(screen.queryByRole("button", { name: "Arrange" })).toBeNull();
+  });
+
   it("draws keepsakes from photo memories larger", async () => {
     const world = await createFixtureRepository().getWorld();
     world.decorations[2] = { ...world.decorations[2], size: "large" };
@@ -80,16 +109,16 @@ describe("Terrarium", () => {
 });
 
 describe("KeepsakesCard", () => {
-  it("counts keepsakes and nudges for photos", () => {
+  it("counts keepsakes and never nudges about photos", () => {
     render(<KeepsakesCard progress={{ memories: 5, withPhotos: 2, withoutPhotos: 3 }} />);
     expect(screen.getByText("5 keepsakes")).toBeInTheDocument();
-    expect(screen.getByText(/3 memories are still waiting for a photo/)).toBeInTheDocument();
+    expect(screen.queryByText(/photo\./)).toBeNull();
+    expect(screen.queryByText(/waiting/)).toBeNull();
   });
 
-  it("stays quiet when every memory has a photo", () => {
+  it("uses the singular for one keepsake", () => {
     render(<KeepsakesCard progress={{ memories: 1, withPhotos: 1, withoutPhotos: 0 }} />);
     expect(screen.getByText("1 keepsake")).toBeInTheDocument();
-    expect(screen.queryByText(/waiting for a photo/)).toBeNull();
   });
 });
 

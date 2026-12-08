@@ -11,6 +11,7 @@ import {
   memoryToInput,
   validateAlbumInput,
   validateMemoryInput,
+  validatePlacement,
 } from "./memories";
 import type { LocalRepository } from "./repository";
 import type {
@@ -248,6 +249,15 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
       const keep = merged.adventureId === current.adventureId ? current.adventureId : null;
       const value = validateMemoryInput(merged, references(keep));
       const next: Memory = { ...current, ...value };
+      memories = memories.map((m) => (m.id === id ? next : m));
+      commit();
+      return clone(next);
+    },
+
+    async moveKeepsake(id, placement) {
+      const spot = validatePlacement(placement);
+      const current = findMemory(id);
+      const next: Memory = { ...current, placement: spot };
       memories = memories.map((m) => (m.id === id ? next : m));
       commit();
       return clone(next);

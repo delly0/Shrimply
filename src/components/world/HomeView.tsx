@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ActivityItem, SectionSummary, World } from "@/lib/data";
+import type { ActivityItem, Placement, SectionSummary, World } from "@/lib/data";
+import { useToast } from "@/components/ui/Toast";
 import { useRepoQuery, useRepository } from "@/lib/data/client";
 import { SECTIONS } from "@/lib/sections";
 import { formatDay } from "@/lib/format";
@@ -33,6 +34,15 @@ export function HomeView({ initialWorld, initialSummaries, initialActivity }: Pr
     initialActivity,
   );
 
+  const toast = useToast();
+  const move = async (memoryId: string, placement: Placement | null) => {
+    try {
+      await repo.moveKeepsake(memoryId, placement);
+    } catch {
+      toast({ title: "Couldn't move that one", body: "Nothing changed. Try again in a moment." });
+    }
+  };
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -50,7 +60,7 @@ export function HomeView({ initialWorld, initialSummaries, initialActivity }: Pr
         )}
       </header>
 
-      <Terrarium world={world} />
+      <Terrarium world={world} onMove={move} />
 
       <div className="grid gap-5 md:grid-cols-[1fr_1.4fr]">
         <KeepsakesCard progress={world.progress} />

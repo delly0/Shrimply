@@ -1,4 +1,4 @@
-import type { ArtKey, Decoration, DecorationKind, Memory, WorldProgress } from "./types";
+import type { ArtKey, Decoration, DecorationKind, Memory, Placement, WorldProgress } from "./types";
 
 /** Every object a memory can become in the terrarium. */
 export const KEEPSAKES: { kind: DecorationKind; label: string }[] = [
@@ -34,6 +34,17 @@ export function keepsakeFor(m: Pick<Memory, "id" | "art" | "keepsake">): Decorat
   return KEEPSAKE_KINDS[sum % KEEPSAKE_KINDS.length];
 }
 
+/** Keeps a position inside the tank and whole-numbered. */
+export function clampPlacement(p: Placement): Placement {
+  const fix = (n: number, lo: number, hi: number) =>
+    Math.round(Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : 50)));
+  return { x: fix(p.x, 4, 96), y: fix(p.y, 0, 100) };
+}
+
+/** Items placed toward the front sit over the substrate lip; the rest stay behind. */
+export const layerForDepth = (y: number): Decoration["layer"] =>
+  y >= 66 ? "front" : y >= 33 ? "mid" : "back";
+
 const LAYERS = ["mid", "front", "back"] as const;
 
 /**
@@ -45,15 +56,24 @@ export function buildDecorations(base: Decoration[], memories: Memory[]): Decora
   const ordered = [...memories].sort((a, b) =>
     a.createdAt !== b.createdAt ? (a.createdAt < b.createdAt ? -1 : 1) : a.id < b.id ? -1 : 1,
   );
-  const kept: Decoration[] = ordered.map((m, i) => ({
-    id: `keep_${m.id}`,
-    kind: keepsakeFor(m),
-    name: m.title,
-    x: Math.round(8 + ((i * 0.618034) % 1) * 84),
-    layer: LAYERS[i % LAYERS.length],
-    size: m.photos.length > 0 ? "large" : "small",
-    memoryId: m.id,
-  }));
+  const kept: Decoration[] = ordered.map((m, i) => {
+    const common = {
+      id: `keep_${m.id}`,
+      kind: keepsakeFor(m),
+      name: m.title,
+      size: (m.photos.length > 0 ? "large" : "small") as Decoration["size"],
+      memoryId: m.id,
+    };
+    if (m.placement) {
+      const p = clampPlacement(m.placement);
+      return { ...common, x: p.x, y: p.y, layer: layerForDepth(p.y) };
+    }
+    return {
+      ...common,
+      x: Math.round(8 + ((i * 0.618034) % 1) * 84),
+      layer: LAYERS[i % LAYERS.length],
+    };
+  });
   return [...base, ...kept];
 }
 

@@ -7,6 +7,7 @@ import type {
   Member,
   Memory,
   MemoryInput,
+  Placement,
   SectionSummary,
   World,
 } from "./types";
@@ -47,6 +48,8 @@ export interface ShrimplyRepository {
   createMemory(input: MemoryInput): Promise<Memory>;
   updateMemory(id: string, patch: Partial<MemoryInput>): Promise<Memory>;
   deleteMemory(id: string): Promise<void>;
+  /** Puts a memory's keepsake somewhere in the terrarium. Null goes back to automatic. */
+  moveKeepsake(id: string, placement: Placement | null): Promise<Memory>;
   listAlbums(): Promise<Album[]>;
   createAlbum(input: AlbumInput): Promise<Album>;
   /** Memories in the album are kept; they just leave it. */

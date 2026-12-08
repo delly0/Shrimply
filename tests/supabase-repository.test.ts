@@ -169,6 +169,32 @@ describe("memories", () => {
   });
 });
 
+describe("arranging the terrarium", () => {
+  it("saves a spot, tells listeners, and can clear it", async () => {
+    const m = await repo.createMemory(memory());
+    const heard = vi.fn();
+    repo.subscribe(heard);
+    const moved = await repo.moveKeepsake(m.id, { x: 40, y: 80 });
+    expect(moved.placement).toEqual({ x: 40, y: 80 });
+    expect(fake.tables.memories[0]).toMatchObject({ terrarium_x: 40, terrarium_y: 80 });
+    expect(heard).toHaveBeenCalled();
+    expect((await repo.getWorld()).decorations.find((d) => d.memoryId === m.id)).toMatchObject({
+      x: 40,
+      y: 80,
+    });
+    expect((await repo.moveKeepsake(m.id, null)).placement).toBeNull();
+    expect(fake.tables.memories[0]).toMatchObject({ terrarium_x: null, terrarium_y: null });
+  });
+
+  it("rejects bad spots and unknown memories", async () => {
+    const m = await repo.createMemory(memory());
+    await expect(repo.moveKeepsake(m.id, { x: -1, y: 5 })).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      repo.moveKeepsake("00000000-0000-0000-0000-000000000000", { x: 5, y: 5 }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
 describe("members and who kept what", () => {
   const people = () =>
     fake.tables.world_members.push(

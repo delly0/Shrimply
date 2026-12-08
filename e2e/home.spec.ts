@@ -79,3 +79,40 @@ test("respects reduced motion by keeping the shrimp still", async ({ browser }) 
   expect(Math.abs(b!.x - a!.x) + Math.abs(b!.y - a!.y)).toBeLessThan(2);
   await ctx.close();
 });
+
+test("arranging the terrarium: drag and keys move a keepsake, and it stays put", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const terrarium = page.getByTestId("terrarium");
+  const shape = () => page.locator('[data-memory="m4"]');
+  const before = await shape().boundingBox();
+
+  await page.getByRole("button", { name: "Arrange" }).click();
+  const handle = page.getByRole("button", { name: "Move Glasshouse day" });
+  const box = (await handle.boundingBox())!;
+  const frame = (await terrarium.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width * 0.9, frame.y + frame.height * 0.8, { steps: 6 });
+  await page.mouse.up();
+
+  await expect.poll(async () => (await shape().boundingBox())!.x).toBeGreaterThan(before!.x + 20);
+  const moved = (await shape().boundingBox())!;
+
+  await handle.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => (await shape().boundingBox())!.x).toBeLessThan(moved.x);
+  const nudged = (await shape().boundingBox())!;
+
+  await page.reload();
+  await expect(page.getByText("8 keepsakes")).toBeVisible();
+  const after = (await shape().boundingBox())!;
+  expect(Math.abs(after.x - nudged.x)).toBeLessThan(3);
+
+  await page.getByRole("button", { name: "Arrange" }).click();
+  await page.getByText("Put them back").click();
+  await expect
+    .poll(async () => Math.abs((await shape().boundingBox())!.x - before!.x))
+    .toBeLessThan(3);
+});

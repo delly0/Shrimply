@@ -180,11 +180,22 @@ const SHAPES: Record<Decoration["kind"], () => React.JSX.Element> = {
   lantern: Lantern,
 };
 
+/** How far down the scene (in scene units) an item the pair placed sits: far back is higher up. */
+export const depthOffset = (y: number) => -30 + 0.8 * y;
+
+/** Where an item's tap target sits, as percentages of the terrarium. */
+export function keepsakeSpot(d: Decoration): { left: number; top: number } {
+  if (d.y !== undefined) return { left: d.x, top: (455 + depthOffset(d.y)) / 6 };
+  return { left: d.x, top: d.layer === "back" ? 52 : 68 };
+}
+
 /** Renders one decoration. Keepsakes from photo memories are drawn larger. */
 export function DecorationShape({ decoration }: { decoration: Decoration }) {
   const Shape = SHAPES[decoration.kind];
-  const scale = decoration.size === "large" ? 1 : 0.72;
-  const dy = decoration.layer === "front" ? -16 : 0;
+  const base = decoration.size === "large" ? 1 : 0.72;
+  const placed = decoration.y !== undefined;
+  const scale = placed ? base * (0.8 + 0.4 * (decoration.y! / 100)) : base;
+  const dy = placed ? depthOffset(decoration.y!) : decoration.layer === "front" ? -16 : 0;
   return (
     <g
       transform={`translate(${decoration.x * 10} ${dy}) translate(0 ${GROUND}) scale(${scale}) translate(0 ${-GROUND})`}

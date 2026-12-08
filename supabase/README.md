@@ -18,6 +18,12 @@ Open the SQL editor again, paste everything in `supabase/migrations/0002_display
 and click **Run**. It's safe to run more than once. This lets each of you choose a name, which
 shows on your home screen and on the memories you keep.
 
+## 2b. Let keepsakes be arranged (third paste)
+
+Paste everything in `supabase/migrations/0003_keepsake_placement.sql` and click **Run**. It's
+safe to run more than once. This lets either of you drag keepsakes around the terrarium, and
+the other sees them move.
+
 ## 3. Check the sign-in settings
 
 In **Authentication**:

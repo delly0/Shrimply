@@ -312,6 +312,35 @@ describe("keepsakes in the terrarium", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it("remembers where a keepsake was put, and can return it to automatic", async () => {
+    const repo = createFixtureRepository();
+    const m = await repo.createMemory(memory());
+    const auto = await keepsakeOf(repo, m.id);
+    expect(auto?.y).toBeUndefined();
+
+    await repo.moveKeepsake(m.id, { x: 30, y: 90 });
+    expect(await keepsakeOf(repo, m.id)).toMatchObject({ x: 30, y: 90, layer: "front" });
+    await repo.moveKeepsake(m.id, { x: 61.4, y: 10 });
+    expect(await keepsakeOf(repo, m.id)).toMatchObject({ x: 61, y: 10, layer: "back" });
+    // editing the memory doesn't lose its spot
+    await repo.updateMemory(m.id, { title: "Renamed" });
+    expect(await keepsakeOf(repo, m.id)).toMatchObject({ name: "Renamed", x: 61, y: 10 });
+
+    await repo.moveKeepsake(m.id, null);
+    expect(await keepsakeOf(repo, m.id)).toMatchObject({ x: auto?.x, layer: auto?.layer });
+    expect((await keepsakeOf(repo, m.id))?.y).toBeUndefined();
+  });
+
+  it("keeps a keepsake inside the tank and rejects nonsense", async () => {
+    const repo = createFixtureRepository();
+    const m = await repo.createMemory(memory());
+    await repo.moveKeepsake(m.id, { x: 0, y: 100 });
+    expect(await keepsakeOf(repo, m.id)).toMatchObject({ x: 4, y: 100 });
+    await expect(repo.moveKeepsake(m.id, { x: 120, y: 5 })).rejects.toBeInstanceOf(ValidationError);
+    await expect(repo.moveKeepsake(m.id, { x: NaN, y: 5 })).rejects.toBeInstanceOf(ValidationError);
+    await expect(repo.moveKeepsake("nope", { x: 5, y: 5 })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
   it("counts memories still waiting for a photo", async () => {
     const repo = createFixtureRepository();
     await repo.createMemory(memory({ photos: [photo] }));
