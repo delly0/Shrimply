@@ -7,6 +7,8 @@ import { createSupabaseRepository } from "@/lib/data/supabase";
 import { getSupabase } from "@/lib/supabase/client";
 import { loadWorld, setDisplayName, type WorldInfo } from "@/lib/supabase/world";
 import { AuthScreen } from "./AuthScreen";
+import { NewPasswordScreen } from "./NewPasswordScreen";
+import { parseAuthLink } from "@/lib/supabase/recovery";
 import { NamePrompt } from "./NamePrompt";
 import { SessionProvider } from "./session";
 import { WorldSetup } from "./WorldSetup";
@@ -28,6 +30,34 @@ export function LiveGate({ children }: { children: ReactNode }) {
   // undefined = still loading; null = no world yet
   const [world, setWorld] = useState<WorldInfo | null | undefined>(undefined);
   const [loadError, setLoadError] = useState("");
+  // Following the link in a reset email lands here with a short-lived session in the address.
+  const [checkingLink, setCheckingLink] = useState(true);
+  const [recovering, setRecovering] = useState(false);
+  const [linkError, setLinkError] = useState("");
+
+  useEffect(() => {
+    const link = parseAuthLink(window.location.hash);
+    if (!link) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- nothing to handle; start up
+      setCheckingLink(false);
+      return;
+    }
+    // Take the tokens out of the address bar either way.
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (link.kind === "error") {
+      setLinkError(link.message);
+      setCheckingLink(false);
+      return;
+    }
+    void client.auth
+      .setSession({ access_token: link.accessToken, refresh_token: link.refreshToken })
+      .then(({ error }) => {
+        if (error) setLinkError("That link didn't work. Ask for a new one.");
+        else setRecovering(true);
+      })
+      .catch(() => setLinkError("We couldn't reach the server. Try the link again."))
+      .finally(() => setCheckingLink(false));
+  }, [client]);
 
   useEffect(() => {
     let alive = true;
@@ -66,8 +96,9 @@ export function LiveGate({ children }: { children: ReactNode }) {
     setWorld(undefined);
   }, [client]);
 
-  if (auth === undefined) return <Quiet>Opening our world…</Quiet>;
-  if (auth === null) return <AuthScreen client={client} />;
+  if (checkingLink || auth === undefined) return <Quiet>Opening our world…</Quiet>;
+  if (auth === null) return <AuthScreen client={client} linkError={linkError} />;
+  if (recovering) return <NewPasswordScreen client={client} onDone={() => setRecovering(false)} />;
   if (loadError)
     return (
       <div className="flex flex-col items-center gap-3 py-10 text-center">

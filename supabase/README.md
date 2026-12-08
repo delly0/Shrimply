@@ -46,9 +46,14 @@ Watch together and Places lists.
 
 In **Authentication**:
 
-- **URL Configuration**: set **Site URL** to `https://shrimply-app.vercel.app`.
+- **URL Configuration**: set **Site URL** to `https://shrimply-app.vercel.app`, and add it under
+  **Redirect URLs** too. "Forgot your password?" emails a link that returns there.
 - **Sign In / Providers → Email**: keep **Email** on. If you'd rather skip the confirmation
   email while you try it out, turn **Confirm email** off (you can turn it back on later).
+
+> Supabase's built-in email sender is rate-limited and may only deliver to addresses on your
+> own team. If a reset or confirmation email never arrives for your partner, set up custom
+> SMTP under **Authentication → Emails**.
 
 ## 4. Use it
 

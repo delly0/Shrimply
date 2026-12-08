@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -15,6 +15,7 @@ import { LiveGate } from "@/components/auth/LiveGate";
 import { AccountCard } from "@/components/auth/AccountCard";
 import { SessionProvider } from "@/components/auth/session";
 import { ToastProvider } from "@/components/ui/Toast";
+import { parseAuthLink, passwordProblem } from "@/lib/supabase/recovery";
 import { createFakeSupabase } from "./fake-supabase";
 
 /* A fake that adds sign-in and the world functions on top of the data fake. */
@@ -87,6 +88,17 @@ function fakeBackend(
         return { error: null };
       }),
       signUp: vi.fn(async () => ({ data: { session: null }, error: null })),
+      resetPasswordForEmail: vi.fn(async () => ({ error: null })),
+      setSession: vi.fn(async ({ access_token }: { access_token: string }) => {
+        if (access_token === "bad") return { error: { message: "invalid" } };
+        setSession({ user: { id: "u1", email: "a@b.co" } });
+        return { error: null };
+      }),
+      updateUser: vi.fn(async ({ password }: { password: string }) =>
+        password === "rejected-pw"
+          ? { error: { message: "Same as old password" } }
+          : { error: null },
+      ),
       signOut: vi.fn(async () => {
         state.members = state.members; // unchanged on the server
         setSession(null);
@@ -326,5 +338,88 @@ describe("AccountCard", () => {
   it("renders nothing when running on-device", () => {
     const { container } = render(<AccountCard />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("password reset", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("reads what an emailed link leaves in the address", () => {
+    expect(parseAuthLink("")).toBeNull();
+    expect(parseAuthLink("#access_token=a&refresh_token=r&type=recovery")).toEqual({
+      kind: "recovery",
+      accessToken: "a",
+      refreshToken: "r",
+    });
+    expect(parseAuthLink("#access_token=a&refresh_token=r&type=signup")).toBeNull();
+    const expired = parseAuthLink("#error=access_denied&error_code=otp_expired");
+    expect(expired).toMatchObject({ kind: "error" });
+    expect(expired && "message" in expired && expired.message).toMatch(/expired/);
+  });
+
+  it("checks a new password pair", () => {
+    expect(passwordProblem("short", "short")).toMatch(/at least 8/);
+    expect(passwordProblem("long-enough-pw", "different-pw1")).toMatch(/match/);
+    expect(passwordProblem("long-enough-pw", "long-enough-pw")).toBeNull();
+  });
+
+  it("asks for a link from the sign-in screen without saying whether the email exists", async () => {
+    const user = userEvent.setup();
+    render(<AuthScreen client={backend.client} />);
+    await user.click(screen.getByRole("button", { name: "Forgot your password?" }));
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Send me a link" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/email you signed up with/);
+
+    await user.type(screen.getByLabelText("Email"), " a@b.co ");
+    await user.click(screen.getByRole("button", { name: "Send me a link" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/If that email has an account/);
+    expect(backend.client.auth.resetPasswordForEmail).toHaveBeenCalledWith("a@b.co", {
+      redirectTo: window.location.origin,
+    });
+    await user.click(screen.getByRole("button", { name: "Back to sign in" }));
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+  });
+
+  it("lets someone who followed the link choose a new password, then carries on", async () => {
+    window.history.replaceState(null, "", "/#access_token=a&refresh_token=r&type=recovery");
+    backend = fakeBackend({ signedIn: false, member: true, named: true });
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <LiveGate>
+          <p>The app itself</p>
+        </LiveGate>
+      </ToastProvider>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Choose a new password" }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe("");
+    expect(screen.queryByText("The app itself")).toBeNull();
+
+    await user.type(screen.getByLabelText("New password"), "brand-new-pw");
+    await user.type(screen.getByLabelText("Once more"), "brand-new-pw2");
+    await user.click(screen.getByRole("button", { name: "Save and come in" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/match/);
+
+    await user.clear(screen.getByLabelText("Once more"));
+    await user.type(screen.getByLabelText("Once more"), "brand-new-pw");
+    await user.click(screen.getByRole("button", { name: "Save and come in" }));
+    expect(await screen.findByText("The app itself")).toBeInTheDocument();
+    expect(backend.client.auth.updateUser).toHaveBeenCalledWith({ password: "brand-new-pw" });
+  });
+
+  it("shows a friendly message for an expired link on the sign-in screen", async () => {
+    window.history.replaceState(null, "", "/#error=access_denied&error_code=otp_expired");
+    render(
+      <ToastProvider>
+        <LiveGate>
+          <p>The app itself</p>
+        </LiveGate>
+      </ToastProvider>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(/expired/);
+    expect(window.location.hash).toBe("");
   });
 });
