@@ -36,6 +36,12 @@ Paste everything in `supabase/migrations/0005_sketches.sql` and click **Run**. I
 more than once. This lets a memory carry a drawing that stands in the terrarium instead of a
 preset.
 
+## 2e. Idea lists (sixth paste)
+
+Paste everything in `supabase/migrations/0006_idea_lists.sql` and click **Run**. It's safe to run
+more than once. Everything you've added so far stays as a date idea. This adds the Date ideas,
+Watch together and Places lists.
+
 ## 3. Check the sign-in settings
 
 In **Authentication**:

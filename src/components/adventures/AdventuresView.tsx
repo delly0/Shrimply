@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useRepoQuery, useRepository } from "@/lib/data/client";
 import { isLocal } from "@/lib/data/repository";
 import {
-  CATEGORIES,
   IDEAS,
+  LISTS,
+  listLabel,
   STATUSES,
+  categoriesIn,
   adventureToInput,
   emptyAdventureInput,
 } from "@/lib/data/adventures";
@@ -15,6 +17,7 @@ import type {
   Adventure,
   AdventureCategory,
   AdventureInput,
+  AdventureList,
   AdventureStatus,
 } from "@/lib/data/types";
 import { todayISO } from "@/lib/format";
@@ -66,6 +69,7 @@ export function AdventuresView() {
     return map;
   }, [memQ.data]);
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [list, setList] = useState<AdventureList | "all">("all");
   const [category, setCategory] = useState<AdventureCategory | "all">("all");
   const [query, setQuery] = useState("");
   const [editor, setEditor] = useState<Editor>(null);
@@ -75,21 +79,37 @@ export function AdventuresView() {
 
   const all = useMemo(() => data ?? [], [data]);
 
+  const inList = useMemo(
+    () => (list === "all" ? all : all.filter((a) => a.list === list)),
+    [all, list],
+  );
+
+  const listCounts = useMemo(() => {
+    const c: Record<AdventureList | "all", number> = {
+      all: all.length,
+      date: 0,
+      watch: 0,
+      place: 0,
+    };
+    for (const a of all) c[a.list] += 1;
+    return c;
+  }, [all]);
+
   const counts = useMemo(() => {
     const c: Record<StatusFilter, number> = {
-      all: all.length,
+      all: inList.length,
       wishlist: 0,
       planned: 0,
       completed: 0,
     };
-    for (const a of all) c[a.status] += 1;
+    for (const a of inList) c[a.status] += 1;
     return c;
-  }, [all]);
+  }, [inList]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return sortAdventures(
-      all.filter(
+      inList.filter(
         (a) =>
           (status === "all" || a.status === status) &&
           (category === "all" || a.category === category) &&
@@ -97,14 +117,27 @@ export function AdventuresView() {
             [a.title, a.description, a.location, a.notes].some((t) => t.toLowerCase().includes(q))),
       ),
     );
-  }, [all, status, category, query]);
+  }, [inList, status, category, query]);
 
   const unusedSuggestions = IDEAS.filter(
-    (s) => !all.some((a) => a.title.toLowerCase() === s.title.toLowerCase()),
+    (s) =>
+      (list === "all" || s.list === list) &&
+      !all.some((a) => a.title.toLowerCase() === s.title.toLowerCase()),
   );
 
+  const switchList = (next: AdventureList | "all") => {
+    setList(next);
+    // A category that this list doesn't offer would hide everything.
+    if (category !== "all" && !categoriesIn(next).some((c) => c.key === category))
+      setCategory("all");
+  };
+
   const openNew = (preset: Partial<AdventureInput> = {}) =>
-    setEditor({ mode: "new", initial: { ...emptyAdventureInput(), ...preset }, completed: false });
+    setEditor({
+      mode: "new",
+      initial: { ...emptyAdventureInput(list === "all" ? "date" : list), ...preset },
+      completed: false,
+    });
 
   const openEdit = (a: Adventure, preset: Partial<AdventureInput> = {}) => {
     setEditor({
@@ -175,6 +208,24 @@ export function AdventuresView() {
       </header>
 
       <div className="flex flex-col gap-3">
+        <div role="group" aria-label="Filter by list" className="flex flex-wrap gap-2">
+          {(
+            [{ key: "all", label: "All lists" }, ...LISTS] as {
+              key: AdventureList | "all";
+              label: string;
+            }[]
+          ).map((l) => (
+            <button
+              key={l.key}
+              type="button"
+              aria-pressed={list === l.key}
+              onClick={() => switchList(l.key)}
+              className={`rounded-full border px-4 py-1.5 text-sm transition ${list === l.key ? "border-bark bg-bark text-ivory" : "border-bark/30 hover:bg-water/50"}`}
+            >
+              {l.label} <span className="opacity-70">{listCounts[l.key]}</span>
+            </button>
+          ))}
+        </div>
         <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
           {(
             [{ key: "all", label: "All" }, ...STATUSES] as { key: StatusFilter; label: string }[]
@@ -212,7 +263,7 @@ export function AdventuresView() {
             onChange={(e) => setCategory(e.target.value as AdventureCategory | "all")}
           >
             <option value="all">All categories</option>
-            {CATEGORIES.map((c) => (
+            {categoriesIn(list).map((c) => (
               <option key={c.key} value={c.key}>
                 {c.label}
               </option>
@@ -243,9 +294,11 @@ export function AdventuresView() {
         >
           <Shrimp mood="curious" className="animate-drift h-16 w-24" />
           <p className="text-forest/80 max-w-sm">
-            {all.length > 0 && (query || category !== "all")
-              ? "Nothing matches that. Try clearing the search or filters."
-              : EMPTY_COPY[status]}
+            {list !== "all" && inList.length === 0
+              ? `Nothing in ${listLabel(list).toLowerCase()} yet. Add the first one whenever you like.`
+              : all.length > 0 && (query || category !== "all" || list !== "all")
+                ? "Nothing matches that. Try clearing the search or filters."
+                : EMPTY_COPY[status]}
           </p>
         </div>
       )}
@@ -289,7 +342,7 @@ export function AdventuresView() {
                 <button
                   type="button"
                   className={btnGhost}
-                  onClick={() => openNew({ title: s.title, category: s.category })}
+                  onClick={() => openNew({ title: s.title, category: s.category, list: s.list })}
                 >
                   {s.title}
                 </button>

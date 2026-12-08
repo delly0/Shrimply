@@ -104,10 +104,26 @@ export interface ActivityItem {
 
 export type AdventureStatus = "wishlist" | "planned" | "completed";
 
-export type AdventureCategory = "food" | "outdoors" | "day-trip" | "creative" | "home" | "other";
+/** Which list an idea belongs to. */
+export type AdventureList = "date" | "watch" | "place";
+
+export type AdventureCategory =
+  | "food"
+  | "outdoors"
+  | "day-trip"
+  | "creative"
+  | "home"
+  | "culture"
+  | "film"
+  | "series"
+  | "documentary"
+  | "anime"
+  | "other";
 
 export interface AdventureInput {
   title: string;
+  /** Date ideas, things to watch together, or places to go. */
+  list: AdventureList;
   description: string;
   category: AdventureCategory;
   status: AdventureStatus;

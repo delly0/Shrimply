@@ -34,6 +34,8 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 **Milestone 3b: memories grow the terrarium.** There are no points. Every kept memory adds a keepsake to the home terrarium (an object picked from its artwork, or chosen by you), and a memory with a photo grows a bigger one. Keepsakes link back to their memory, and the home card just counts them. There are no photo prompts.
 
+**Milestone 9: lists of ideas.** Adventures now sit in three lists: Date ideas, Watch together and Places, each with categories that suit it (watching has Film, Series, Documentary and Anime; places has Culture). Switch lists with the tabs, and the status and category filters follow the list you're in. The add form opens on the list you're looking at, and small suggestions are shown per list. Marking an idea done works the same in every list (a watched film can become a memory and a keepsake). Migration 0006 keeps earlier ideas as date ideas.
+
 **Milestone 8: drawings that move.** A drawing marked as a plant sways gently, an animal wanders slowly back and forth along the ground (turning at each end, and never past the glass), and an item stays put. Each one starts at a different point in its cycle. Everything holds still while you arrange, and when your device asks for reduced motion. No new SQL for this step.
 
 **Milestone 7: draw your own keepsake.** When you keep a memory you can pick a preset design or draw your own on a small pad (ten colours, three brushes, undo, clear). A drawing replaces the preset in the terrarium and stands in for the picture on the memory card when there's no photo. You mark it as an item, an animal or a plant; this decides how it moves. Drawings are validated in the app and again by the database (migration 0005).

@@ -119,3 +119,39 @@ test("the page does not scroll sideways", async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("lists: add a film to Watch together, find it there, and mark it done", async ({ page }) => {
+  await page.goto("/adventures");
+  const lists = page.getByRole("group", { name: "Filter by list" });
+  await expect(lists.getByRole("button", { name: /^Date ideas 8/ })).toBeVisible();
+  await expect(lists.getByRole("button", { name: /^Places 3/ })).toBeVisible();
+
+  await lists.getByRole("button", { name: /^Watch together/ }).click();
+  await page.getByRole("button", { name: "Add an adventure" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Category")).toContainText("Documentary");
+  await dialog.getByLabel("Category").selectOption("film");
+  await dialog.getByLabel("What's the adventure?").fill("Cosy film night");
+  await dialog.getByRole("button", { name: "Add it" }).click();
+
+  const card = page.getByTestId("adventure-card").filter({ hasText: "Cosy film night" });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Watch together");
+  await expect(lists.getByRole("button", { name: /^Watch together 1/ })).toBeVisible();
+
+  await lists.getByRole("button", { name: /^Places/ }).click();
+  await expect(
+    page.getByTestId("adventure-card").filter({ hasText: "Cosy film night" }),
+  ).toHaveCount(0);
+
+  await lists.getByRole("button", { name: /^Watch together/ }).click();
+  await page.getByRole("button", { name: "Mark “Cosy film night” done" }).click();
+  await expect(
+    page.getByTestId("toast").filter({ hasText: "“Cosy film night” is done" }),
+  ).toBeVisible();
+  await page.reload();
+  await lists.getByRole("button", { name: /^Watch together 1/ }).click();
+  await expect(
+    page.getByTestId("adventure-card").filter({ hasText: "Cosy film night" }),
+  ).toHaveAttribute("data-status", "completed");
+});

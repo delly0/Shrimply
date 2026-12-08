@@ -10,6 +10,7 @@ import type { ActivityItem, Album, Memory, SectionSummary } from "@/lib/data/typ
  */
 
 const base = {
+  list: "date",
   description: "",
   link: "",
   notes: "",
@@ -32,6 +33,7 @@ const adventures: StoredAdventure[] = [
   {
     ...base,
     id: "a2",
+    list: "place",
     title: "Try a new coffee shop",
     category: "food",
     status: "completed",
@@ -50,6 +52,7 @@ const adventures: StoredAdventure[] = [
   {
     ...base,
     id: "a4",
+    list: "place",
     title: "Botanical gardens day",
     category: "day-trip",
     status: "completed",
@@ -106,6 +109,7 @@ const adventures: StoredAdventure[] = [
   {
     ...base,
     id: "a10",
+    list: "place",
     title: "Weekend by the coast",
     category: "day-trip",
     status: "wishlist",

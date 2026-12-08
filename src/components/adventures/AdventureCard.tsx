@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { categoryLabel } from "@/lib/data/adventures";
+import { categoryLabel, listLabel } from "@/lib/data/adventures";
 import type { Adventure } from "@/lib/data/types";
 import { formatDayLong } from "@/lib/format";
 import { btnGhost, btnPrimary, btnQuiet } from "@/components/ui/styles";
@@ -36,6 +36,7 @@ export function AdventureCard({
       className={`shadow-glass flex h-full flex-col gap-3 rounded-[1.5rem] border border-white/50 p-5 backdrop-blur-sm ${done ? "bg-sage/30" : "bg-ivory/70"}`}
     >
       <div className="flex flex-wrap items-center gap-2">
+        <span className={`${pill} bg-bark/15 text-bark`}>{listLabel(a.list)}</span>
         <span className={`${pill} bg-water/70`}>{categoryLabel(a.category)}</span>
       </div>
 

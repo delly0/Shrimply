@@ -538,3 +538,80 @@ describe("hand-drawn keepsakes", () => {
     });
   });
 });
+
+describe("idea lists in the repository", () => {
+  it("keeps each idea in its list, and lists can be told apart", async () => {
+    const repo = createLocalRepository();
+    const date = await repo.createAdventure({
+      ...emptyAdventureInput(),
+      title: "Picnic",
+      category: "outdoors",
+    });
+    const film = await repo.createAdventure({
+      ...emptyAdventureInput("watch"),
+      title: "Cosy film",
+      category: "film",
+    });
+    const place = await repo.createAdventure({
+      ...emptyAdventureInput("place"),
+      title: "Little cafe",
+      category: "food",
+    });
+    const all = await repo.listAdventures();
+    expect(all.find((a) => a.id === date.id)?.list).toBe("date");
+    expect(all.find((a) => a.id === film.id)?.list).toBe("watch");
+    expect(all.find((a) => a.id === place.id)?.list).toBe("place");
+  });
+
+  it("refuses a category from the wrong list", async () => {
+    const repo = createLocalRepository();
+    await expect(
+      repo.createAdventure({
+        ...emptyAdventureInput("watch"),
+        title: "Wrong",
+        category: "outdoors",
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("can move an idea to another list when the category fits", async () => {
+    const repo = createLocalRepository();
+    const a = await repo.createAdventure({
+      ...emptyAdventureInput(),
+      title: "Dinner out",
+      category: "food",
+    });
+    const moved = await repo.updateAdventure(a.id, { list: "place" });
+    expect(moved.list).toBe("place");
+    await expect(repo.updateAdventure(a.id, { list: "watch" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+  });
+
+  it("completing a watched film works like anything else", async () => {
+    const repo = createLocalRepository();
+    const a = await repo.createAdventure({
+      ...emptyAdventureInput("watch"),
+      title: "Series night",
+      category: "series",
+    });
+    const done = await repo.completeAdventure(a.id, "2026-12-09");
+    expect(done).toMatchObject({ status: "completed", list: "watch" });
+  });
+
+  it("treats ideas saved before lists existed as date ideas", async () => {
+    const storage = fakeStorage();
+    const old = createLocalRepository(storage);
+    await old.createAdventure({ ...emptyAdventureInput(), title: "Old one", category: "home" });
+    const saved = JSON.parse(storage.getItem("shrimply:local:v1")!);
+    saved.adventures = saved.adventures.map((a: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(a).filter(([key]) => key !== "list")),
+    );
+    storage.setItem("shrimply:local:v1", JSON.stringify(saved));
+    const repo = createLocalRepository(storage);
+    repo.reloadFromStorage();
+    expect((await repo.listAdventures())[0].list).toBe("date");
+    // and it can still be edited
+    await repo.updateAdventure((await repo.listAdventures())[0].id, { title: "Renamed" });
+  });
+});

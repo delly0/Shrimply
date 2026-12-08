@@ -56,6 +56,9 @@ export interface MemoryRepositoryOptions {
 /** A tank as kept on this device (no counts; those are worked out). */
 export type StoredTerrarium = Omit<Terrarium, "memoryCount">;
 
+/** Ideas saved before lists existed are date ideas. */
+const withList = (a: StoredAdventure): StoredAdventure => ({ ...a, list: a.list ?? "date" });
+
 const clone = <T>(v: T): T => structuredClone(v);
 
 function newId(prefix: string): string {
@@ -118,7 +121,7 @@ function isAlbumList(v: unknown): v is Album[] {
  */
 export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepository {
   const key = opts.storageKey ?? "shrimply:local:v1";
-  let adventures: StoredAdventure[] = clone(opts.adventures);
+  let adventures: StoredAdventure[] = clone(opts.adventures).map(withList);
   let memories: Memory[] = clone(opts.memories);
   let albums: Album[] = clone(opts.albums);
   const freshTank = (first = false): StoredTerrarium => ({
@@ -403,7 +406,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
         // Each part is checked on its own, so data saved by an older version
         // (adventures only) still loads and the newer parts keep their seed.
         if (isStoredAdventureList(parsed.adventures)) {
-          adventures = parsed.adventures;
+          adventures = parsed.adventures.map(withList);
           changed = true;
         }
         if (isMemoryList(parsed.memories)) {
@@ -425,7 +428,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
     },
 
     clearAll() {
-      adventures = clone(opts.adventures);
+      adventures = clone(opts.adventures).map(withList);
       memories = clone(opts.memories);
       albums = clone(opts.albums);
       tanks = clone(opts.terrariums ?? []);

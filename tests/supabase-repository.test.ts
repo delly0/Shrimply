@@ -195,6 +195,39 @@ describe("arranging the terrarium", () => {
   });
 });
 
+describe("idea lists", () => {
+  it("saves the list and brings it back", async () => {
+    await repo.createAdventure(adventure({ title: "Film night", list: "watch", category: "film" }));
+    expect(fake.tables.adventures[0].list).toBe("watch");
+    expect((await repo.listAdventures())[0]).toMatchObject({ list: "watch", category: "film" });
+  });
+
+  it("treats a row from before lists existed as a date idea", async () => {
+    fake.tables.adventures.push({
+      id: "old",
+      world_id: WORLD,
+      title: "Old",
+      description: "",
+      category: "home",
+      status: "wishlist",
+      location: "",
+      link: "",
+      proposed_date: null,
+      notes: "",
+      completed_date: null,
+      created_at: "2026-11-01T00:00:00.000Z",
+    });
+    expect((await repo.listAdventures())[0].list).toBe("date");
+  });
+
+  it("rejects a category from the wrong list before saving", async () => {
+    await expect(
+      repo.createAdventure(adventure({ list: "watch", category: "outdoors" })),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(fake.tables.adventures).toHaveLength(0);
+  });
+});
+
 describe("hand-drawn keepsakes", () => {
   const sketch = {
     kind: "plant" as const,

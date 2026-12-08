@@ -15,6 +15,7 @@ export interface AdventureRow {
   id: string;
   title: string;
   description: string;
+  list?: Adventure["list"];
   category: Adventure["category"];
   status: Adventure["status"];
   location: string;
@@ -55,6 +56,7 @@ export interface MemoryRow {
 export const toAdventure = (r: AdventureRow): Adventure => ({
   id: r.id,
   title: r.title,
+  list: r.list ?? "date",
   description: r.description,
   category: r.category,
   status: r.status,
@@ -68,6 +70,7 @@ export const toAdventure = (r: AdventureRow): Adventure => ({
 
 export const adventureValues = (a: Omit<Adventure, "id" | "createdAt" | "completedDate">) => ({
   title: a.title,
+  list: a.list,
   description: a.description,
   category: a.category,
   status: a.status,

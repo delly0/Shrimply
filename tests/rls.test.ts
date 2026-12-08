@@ -339,6 +339,9 @@ describe("display names", () => {
     await db.exec(
       readFileSync(join(__dirname, "../supabase/migrations/0005_sketches.sql"), "utf8"),
     );
+    await db.exec(
+      readFileSync(join(__dirname, "../supabase/migrations/0006_idea_lists.sql"), "utf8"),
+    );
   });
 });
 
@@ -563,5 +566,85 @@ describe("sketches", () => {
     await db.exec(
       readFileSync(join(__dirname, "../supabase/migrations/0005_sketches.sql"), "utf8"),
     );
+  });
+});
+
+describe("idea lists", () => {
+  let world: string;
+  const add = (user: string, list: string, category: string, title = "Idea") =>
+    as(user, "insert into adventures (world_id, title, list, category) values ($1, $2, $3, $4)", [
+      world,
+      title,
+      list,
+      category,
+    ]);
+
+  beforeAll(async () => {
+    world = (
+      await db.query<{ world_id: string }>(
+        "select world_id from world_members where user_id = $1",
+        [ALICE],
+      )
+    ).rows[0].world_id;
+  });
+
+  it("puts an idea with no list into date ideas", async () => {
+    await as(ALICE, "insert into adventures (world_id, title) values ($1, 'No list given')", [
+      world,
+    ]);
+    const rows = await as<{ list: string }>(
+      ALICE,
+      "select list from adventures where title = 'No list given'",
+    );
+    expect(rows[0].list).toBe("date");
+  });
+
+  it("lets either member add to any list, and both see it", async () => {
+    await add(ALICE, "watch", "film", "Film night");
+    await add(BEN, "place", "culture", "Museum");
+    const seen = await as<{ title: string; list: string }>(
+      BEN,
+      "select title, list from adventures where title in ('Film night','Museum') order by title",
+    );
+    expect(seen).toEqual([
+      { title: "Film night", list: "watch" },
+      { title: "Museum", list: "place" },
+    ]);
+  });
+
+  it("holds the app's rule: a category must suit its list", async () => {
+    await expect(add(ALICE, "watch", "food")).rejects.toThrow(/check constraint/);
+    await expect(add(ALICE, "date", "film")).rejects.toThrow(/check constraint/);
+    await expect(add(ALICE, "place", "creative")).rejects.toThrow(/check constraint/);
+    await expect(add(ALICE, "nope", "other")).rejects.toThrow(/check constraint/);
+  });
+
+  it("keeps strangers out", async () => {
+    await expect(add(CARA, "date", "other")).rejects.toThrow(/row-level security/);
+    expect(await as(CARA, "select * from adventures where title = 'Film night'")).toHaveLength(0);
+  });
+
+  it("moves old ideas into a first list when added later, and runs twice", async () => {
+    const old = new PGlite();
+    await old.exec(PRELUDE);
+    for (const f of [
+      "0001_init.sql",
+      "0002_display_names.sql",
+      "0003_keepsake_placement.sql",
+      "0004_terrariums.sql",
+      "0005_sketches.sql",
+    ])
+      await old.exec(readFileSync(join(__dirname, "../supabase/migrations", f), "utf8"));
+    await old.exec(`
+      insert into worlds (id, name) values ('99999999-9999-9999-9999-999999999999', 'Old');
+      insert into adventures (world_id, title, category) values ('99999999-9999-9999-9999-999999999999', 'Before lists', 'creative');
+    `);
+    const sql = readFileSync(join(__dirname, "../supabase/migrations/0006_idea_lists.sql"), "utf8");
+    await old.exec(sql);
+    await old.exec(sql);
+    expect(
+      (await old.query<{ list: string; category: string }>("select list, category from adventures"))
+        .rows,
+    ).toEqual([{ list: "date", category: "creative" }]);
   });
 });

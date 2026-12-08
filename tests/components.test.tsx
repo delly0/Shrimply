@@ -500,7 +500,7 @@ describe("AdventuresView", () => {
     expect(cards()).toHaveLength(2);
     expect(cards().every((c) => c.dataset.status === "planned")).toBe(true);
 
-    await user.click(screen.getByRole("button", { name: /^All/ }));
+    await user.click(screen.getByRole("button", { name: /^All \d/ }));
     await user.type(screen.getByRole("searchbox", { name: "Search adventures" }), "ramen");
     expect(cards()).toHaveLength(1);
     expect(screen.getByText("Ramen night")).toBeInTheDocument();
@@ -538,6 +538,94 @@ describe("AdventuresView", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     const created = (await repo.listAdventures()).find((a) => a.title === "Lantern walk");
     expect(created).toMatchObject({ status: "wishlist" });
+  });
+
+  it("splits ideas into lists, with counts for each, and filters by them", async () => {
+    const user = userEvent.setup();
+    renderWithRepo(<AdventuresView />);
+    await screen.findByText("Night markets");
+    const lists = screen.getByRole("group", { name: "Filter by list" });
+    expect(within(lists).getByRole("button", { name: /^All lists 11/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(lists).getByRole("button", { name: /^Date ideas 8/ })).toBeInTheDocument();
+    expect(within(lists).getByRole("button", { name: /^Watch together 0/ })).toBeInTheDocument();
+    expect(within(lists).getByRole("button", { name: /^Places 3/ })).toBeInTheDocument();
+
+    await user.click(within(lists).getByRole("button", { name: /^Places/ }));
+    expect(screen.getAllByTestId("adventure-card")).toHaveLength(3);
+    expect(screen.queryByText("Night markets")).toBeNull();
+    // status counts follow the list
+    expect(screen.getByRole("button", { name: /^All 3/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Completed 2/ })).toBeInTheDocument();
+  });
+
+  it("shows only the categories that suit the list, and drops one that doesn't", async () => {
+    const user = userEvent.setup();
+    renderWithRepo(<AdventuresView />);
+    await screen.findByText("Night markets");
+    const filter = screen.getByLabelText("Filter by category");
+    await user.selectOptions(filter, "creative");
+    expect(screen.getAllByTestId("adventure-card")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: /^Places/ }));
+    expect(filter).toHaveValue("all");
+    expect(within(filter).queryByRole("option", { name: "Film" })).toBeNull();
+    expect(within(filter).getByRole("option", { name: "Culture" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Watch together/ }));
+    expect(within(filter).getByRole("option", { name: "Film" })).toBeInTheDocument();
+    expect(within(filter).queryByRole("option", { name: "Outdoors" })).toBeNull();
+  });
+
+  it("adds a film to Watch together, opening the form on the list you're in", async () => {
+    const user = userEvent.setup();
+    const { repo } = renderWithRepo(<AdventuresView />);
+    await screen.findByText("Night markets");
+    await user.click(screen.getByRole("button", { name: /^Watch together/ }));
+    expect(screen.getByText(/Nothing in watch together yet/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add an adventure" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByLabelText("Watch together")).toBeChecked();
+    const category = within(dialog).getByLabelText("Category");
+    expect(within(category).getByRole("option", { name: "Series" })).toBeInTheDocument();
+    expect(within(category).queryByRole("option", { name: "Outdoors" })).toBeNull();
+    await user.selectOptions(category, "film");
+    await user.type(within(dialog).getByLabelText("What's the adventure?"), "Cosy film night");
+    await user.click(within(dialog).getByRole("button", { name: "Add it" }));
+
+    expect(await screen.findByText("Cosy film night")).toBeInTheDocument();
+    expect((await repo.listAdventures()).find((a) => a.title === "Cosy film night")).toMatchObject({
+      list: "watch",
+      category: "film",
+    });
+    expect(screen.getByRole("button", { name: /^Watch together 1/ })).toBeInTheDocument();
+  });
+
+  it("changes the category to 'Other' when you move to a list that doesn't have it", async () => {
+    const user = userEvent.setup();
+    renderWithRepo(<AdventuresView />);
+    await screen.findByText("Night markets");
+    await user.click(screen.getByRole("button", { name: "Add an adventure" }));
+    const dialog = screen.getByRole("dialog");
+    await user.selectOptions(within(dialog).getByLabelText("Category"), "outdoors");
+    await user.click(within(dialog).getByLabelText("Places"));
+    expect(within(dialog).getByLabelText("Category")).toHaveValue("outdoors"); // fits both
+    await user.click(within(dialog).getByLabelText("Watch together"));
+    expect(within(dialog).getByLabelText("Category")).toHaveValue("other");
+  });
+
+  it("only suggests ideas for the list you're looking at", async () => {
+    const user = userEvent.setup();
+    renderWithRepo(<AdventuresView />);
+    await screen.findByText("Night markets");
+    await user.click(screen.getByRole("button", { name: /^Watch together/ }));
+    expect(screen.getByRole("button", { name: "Start a series together" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Have a picnic/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Start a series together" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByLabelText("Watch together")).toBeChecked();
+    expect(within(dialog).getByLabelText("Category")).toHaveValue("series");
   });
 
   it("closes the form with Escape", async () => {

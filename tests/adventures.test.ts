@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { emptyAdventureInput, isValidDay, validateAdventureInput } from "@/lib/data/adventures";
+import {
+  CATEGORIES,
+  IDEAS,
+  categoriesFor,
+  categoriesIn,
+  emptyAdventureInput,
+  isValidDay,
+  validateAdventureInput,
+} from "@/lib/data/adventures";
 import { ValidationError } from "@/lib/data/errors";
 
 const valid = () => ({ ...emptyAdventureInput(), title: "Sunset picnic" });
@@ -58,5 +66,56 @@ describe("validateAdventureInput", () => {
   it("reports every problem at once", () => {
     const errs = errorsFor({ ...valid(), title: "", link: "nope" });
     expect(Object.keys(errs).sort()).toEqual(["link", "title"]);
+  });
+});
+
+describe("idea lists", () => {
+  const base = { ...emptyAdventureInput(), title: "Something" };
+  const check = (over: object) => {
+    try {
+      validateAdventureInput({ ...base, ...over } as never);
+      return null;
+    } catch (e) {
+      return e instanceof ValidationError ? e.errors : "other";
+    }
+  };
+
+  it("starts in date ideas", () => {
+    expect(emptyAdventureInput().list).toBe("date");
+    expect(emptyAdventureInput("watch").list).toBe("watch");
+  });
+
+  it("offers each list its own categories", () => {
+    expect(categoriesFor("watch").map((c) => c.key)).toEqual([
+      "film",
+      "series",
+      "documentary",
+      "anime",
+      "other",
+    ]);
+    expect(categoriesFor("place").map((c) => c.key)).toContain("culture");
+    expect(categoriesFor("date").map((c) => c.key)).not.toContain("film");
+    expect(categoriesIn("all").length).toBe(CATEGORIES.length);
+  });
+
+  it("accepts a category that suits its list", () => {
+    expect(check({ list: "watch", category: "series" })).toBeNull();
+    expect(check({ list: "place", category: "culture" })).toBeNull();
+    expect(check({ list: "date", category: "home" })).toBeNull();
+  });
+
+  it("rejects a category from another list, and an unknown list", () => {
+    expect(check({ list: "watch", category: "food" })).toMatchObject({
+      category: expect.stringContaining("Watch together"),
+    });
+    expect(check({ list: "date", category: "film" })).toMatchObject({
+      category: expect.any(String),
+    });
+    expect(check({ list: "nope" })).toMatchObject({ list: "Pick a list" });
+  });
+
+  it("keeps every suggestion valid for its own list", () => {
+    for (const idea of IDEAS)
+      expect(check({ title: idea.title, list: idea.list, category: idea.category })).toBeNull();
   });
 });

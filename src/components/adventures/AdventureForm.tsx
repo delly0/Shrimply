@@ -1,9 +1,9 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { CATEGORIES, STATUSES } from "@/lib/data/adventures";
+import { CATEGORIES_BY_LIST, LISTS, categoriesFor, STATUSES } from "@/lib/data/adventures";
 import { ValidationError } from "@/lib/data/errors";
-import type { AdventureInput, AdventureStatus } from "@/lib/data/types";
+import type { AdventureInput, AdventureList, AdventureStatus } from "@/lib/data/types";
 import { Field } from "@/components/ui/Field";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui/styles";
 
@@ -27,6 +27,14 @@ export function AdventureForm({ initial, submitLabel, isCompleted, onSubmit, onC
 
   const set = <K extends keyof AdventureInput>(key: K, value: AdventureInput[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
+
+  /** Moving to another list keeps the category if it still fits, else falls back to "other". */
+  const chooseList = (next: AdventureList) =>
+    setValues((v) => ({
+      ...v,
+      list: next,
+      category: CATEGORIES_BY_LIST[next].includes(v.category) ? v.category : "other",
+    }));
 
   const statuses = STATUSES.filter((s) => isCompleted || s.key !== "completed");
   const aria = (name: string) => ({
@@ -56,6 +64,30 @@ export function AdventureForm({ initial, submitLabel, isCompleted, onSubmit, onC
 
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 text-sm font-medium">Which list?</legend>
+        <div className="flex flex-wrap gap-2">
+          {LISTS.map((l) => (
+            <label
+              key={l.key}
+              className={`cursor-pointer rounded-full border px-3 py-1 text-sm ${
+                values.list === l.key ? "border-forest bg-water/60" : "border-forest/20"
+              }`}
+            >
+              <input
+                type="radio"
+                name={id("list")}
+                className="sr-only"
+                checked={values.list === l.key}
+                onChange={() => chooseList(l.key)}
+              />
+              {l.label}
+            </label>
+          ))}
+        </div>
+        {errors.list && <p className="text-bark text-xs font-medium">{errors.list}</p>}
+      </fieldset>
+
       <Field label="What's the adventure?" htmlFor={id("title")} error={errors.title}>
         <input
           id={id("title")}
@@ -89,7 +121,7 @@ export function AdventureForm({ initial, submitLabel, isCompleted, onSubmit, onC
             onChange={(e) => set("category", e.target.value as AdventureInput["category"])}
             {...aria("category")}
           >
-            {CATEGORIES.map((c) => (
+            {categoriesFor(values.list).map((c) => (
               <option key={c.key} value={c.key}>
                 {c.label}
               </option>

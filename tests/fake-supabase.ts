@@ -5,6 +5,7 @@ type Result = { data: unknown; error: { message: string } | null };
 
 const DEFAULTS: Record<string, () => Row> = {
   adventures: () => ({
+    list: "date",
     description: "",
     category: "other",
     status: "wishlist",
