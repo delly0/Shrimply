@@ -473,3 +473,68 @@ describe("terrarium shelves", () => {
     expect(open.memoryCount).toBe(1);
   });
 });
+
+describe("hand-drawn keepsakes", () => {
+  const drawing = (kind: "item" | "animal" | "plant" = "animal") => ({
+    kind,
+    strokes: [
+      {
+        color: "#344c3c",
+        width: 4,
+        points: [
+          [10, 90],
+          [60, 30],
+        ] as [number, number][],
+      },
+    ],
+  });
+  const memory = (over = {}) => ({
+    ...emptyMemoryInput("2026-12-06"),
+    title: "Our drawing",
+    ...over,
+  });
+  const keepsake = async (repo: ReturnType<typeof createLocalRepository>, id: string) =>
+    (await repo.getWorld()).decorations.find((d) => d.memoryId === id);
+
+  it("replaces the preset keepsake with the drawing, and goes back when removed", async () => {
+    const repo = createLocalRepository();
+    const m = await repo.createMemory(memory({ keepsake: "lantern", sketch: drawing() }));
+    expect((await keepsake(repo, m.id))?.sketch?.kind).toBe("animal");
+    expect(m.sketch?.strokes).toHaveLength(1);
+
+    await repo.updateMemory(m.id, { sketch: null });
+    const back = await keepsake(repo, m.id);
+    expect(back?.sketch).toBeUndefined();
+    expect(back?.kind).toBe("lantern");
+  });
+
+  it("can be redrawn, and keeps its place in the tank", async () => {
+    const repo = createLocalRepository();
+    const m = await repo.createMemory(memory({ sketch: drawing("item") }));
+    await repo.moveKeepsake(m.id, { x: 30, y: 70 });
+    await repo.updateMemory(m.id, { sketch: drawing("plant") });
+    expect(await keepsake(repo, m.id)).toMatchObject({ x: 30, y: 70, sketch: { kind: "plant" } });
+  });
+
+  it("is optional, and survives a reload", async () => {
+    const storage = fakeStorage();
+    const repo = createLocalRepository(storage);
+    const plain = await repo.createMemory(memory());
+    expect(plain.sketch ?? null).toBeNull();
+    const drawn = await repo.createMemory(memory({ title: "Drawn", sketch: drawing() }));
+    const again = createLocalRepository(storage);
+    again.reloadFromStorage();
+    expect((await again.listMemories()).find((x) => x.id === drawn.id)?.sketch?.kind).toBe(
+      "animal",
+    );
+  });
+
+  it("rejects a bad drawing with a message", async () => {
+    const repo = createLocalRepository();
+    await expect(
+      repo.createMemory(memory({ sketch: { kind: "item", strokes: [] } })),
+    ).rejects.toMatchObject({
+      errors: { sketch: expect.any(String) },
+    });
+  });
+});

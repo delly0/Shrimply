@@ -173,6 +173,7 @@ export function createSupabaseRepository(
     photo_paths: photoPaths,
     art: v.art,
     keepsake: v.keepsake,
+    sketch: v.sketch ?? null,
   });
 
   const repo: ShrimplyRepository = {

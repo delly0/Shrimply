@@ -195,6 +195,47 @@ describe("arranging the terrarium", () => {
   });
 });
 
+describe("hand-drawn keepsakes", () => {
+  const sketch = {
+    kind: "plant" as const,
+    strokes: [
+      {
+        color: "#7c9779",
+        width: 4,
+        points: [
+          [10, 90],
+          [40, 20],
+        ] as [number, number][],
+      },
+    ],
+  };
+
+  it("saves the drawing on the memory and draws it in the terrarium", async () => {
+    const m = await repo.createMemory(memory({ sketch }));
+    expect(fake.tables.memories[0].sketch).toEqual(sketch);
+    expect((await repo.listMemories())[0].sketch).toEqual(sketch);
+    expect((await repo.getWorld()).decorations.find((d) => d.memoryId === m.id)?.sketch).toEqual(
+      sketch,
+    );
+  });
+
+  it("can be removed again", async () => {
+    const m = await repo.createMemory(memory({ sketch }));
+    await repo.updateMemory(m.id, { sketch: null });
+    expect(fake.tables.memories[0].sketch).toBeNull();
+    expect(
+      (await repo.getWorld()).decorations.find((d) => d.memoryId === m.id)?.sketch,
+    ).toBeUndefined();
+  });
+
+  it("rejects a bad drawing before saving", async () => {
+    await expect(
+      repo.createMemory(memory({ sketch: { kind: "plant", strokes: [] } })),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(fake.tables.memories).toHaveLength(0);
+  });
+});
+
 describe("terrarium shelves", () => {
   it("makes the first tank on demand and puts memories in it", async () => {
     const m = await repo.createMemory(memory());

@@ -26,6 +26,7 @@ const DEFAULTS: Record<string, () => Row> = {
     art: null,
     keepsake: null,
     terrarium_id: null,
+    sketch: null,
   }),
   terrariums: () => ({ name: null, shrimp_colors: {}, closed_at: null }),
 };

@@ -30,6 +30,12 @@ Paste everything in `supabase/migrations/0004_terrariums.sql` and click **Run**.
 run more than once. It puts everything you've kept so far into your first terrarium, and lets
 you close a terrarium onto the shelf and choose a colour for each of your shrimp.
 
+## 2d. Hand-drawn keepsakes (fifth paste)
+
+Paste everything in `supabase/migrations/0005_sketches.sql` and click **Run**. It's safe to run
+more than once. This lets a memory carry a drawing that stands in the terrarium instead of a
+preset.
+
 ## 3. Check the sign-in settings
 
 In **Authentication**:

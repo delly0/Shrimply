@@ -8,7 +8,10 @@ import { PhotoError, readPhoto } from "@/lib/images";
 import { Field } from "@/components/ui/Field";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui/styles";
 import { KEEPSAKES, keepsakeFor } from "@/lib/data/world";
+import { SKETCH_KINDS } from "@/lib/data/sketch";
 import { ART_LABELS, MemoryArt } from "./MemoryArt";
+import { SketchArt } from "./SketchArt";
+import { SketchPad } from "./SketchPad";
 
 const NEW_ALBUM = "__new__";
 
@@ -40,6 +43,7 @@ export function MemoryForm({
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [reading, setReading] = useState(false);
+  const [drawing, setDrawing] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   const set = <K extends keyof MemoryInput>(key: K, value: MemoryInput[K]) =>
@@ -237,35 +241,85 @@ export function MemoryForm({
         </fieldset>
       )}
 
-      <Field
-        label="In the terrarium"
-        htmlFor={id("keepsake")}
-        error={errors.keepsake}
-        hint={
-          values.photos.length > 0
-            ? "With a photo, this keepsake grows bigger."
-            : "Add a photo and this keepsake grows bigger."
-        }
-      >
-        <select
-          id={id("keepsake")}
-          className={inputCls}
-          value={values.keepsake ?? ""}
-          onChange={(e) => set("keepsake", (e.target.value || null) as MemoryInput["keepsake"])}
-          {...aria("keepsake")}
-        >
-          <option value="">
-            {values.art && values.photos.length === 0
-              ? `Pick for me (${KEEPSAKES.find((k) => k.kind === keepsakeFor({ id: "new", ...values }))?.label})`
-              : "Pick for me"}
-          </option>
-          {KEEPSAKES.map((k) => (
-            <option key={k.kind} value={k.kind}>
-              {k.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      {drawing ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">Draw it for the terrarium</p>
+          <SketchPad
+            initial={values.sketch ?? null}
+            onCancel={() => setDrawing(false)}
+            onDone={(sketch) => {
+              set("sketch", sketch);
+              setDrawing(false);
+            }}
+          />
+        </div>
+      ) : values.sketch ? (
+        <div className="flex flex-col gap-2" data-testid="sketch-chosen">
+          <p className="text-sm font-medium">In the terrarium</p>
+          <div className="flex items-center gap-3">
+            <SketchArt
+              sketch={values.sketch}
+              className="border-forest/20 bg-ivory/80 size-20 rounded-2xl border"
+            />
+            <div className="flex flex-col items-start gap-1">
+              <p className="text-forest/80 text-sm">
+                Your drawing (
+                {SKETCH_KINDS.find((k) => k.kind === values.sketch?.kind)?.label.toLowerCase()})
+              </p>
+              <button type="button" className={btnGhost} onClick={() => setDrawing(true)}>
+                Redraw
+              </button>
+              <button
+                type="button"
+                className="text-forest/70 text-sm underline"
+                onClick={() => set("sketch", null)}
+              >
+                Use a preset instead
+              </button>
+            </div>
+          </div>
+          {errors.sketch && <p className="text-bark text-xs font-medium">{errors.sketch}</p>}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Field
+            label="In the terrarium"
+            htmlFor={id("keepsake")}
+            error={errors.keepsake}
+            hint={
+              values.photos.length > 0
+                ? "With a photo, this keepsake grows bigger."
+                : "Add a photo and this keepsake grows bigger."
+            }
+          >
+            <select
+              id={id("keepsake")}
+              className={inputCls}
+              value={values.keepsake ?? ""}
+              onChange={(e) => set("keepsake", (e.target.value || null) as MemoryInput["keepsake"])}
+              {...aria("keepsake")}
+            >
+              <option value="">
+                {values.art && values.photos.length === 0
+                  ? `Pick for me (${KEEPSAKES.find((k) => k.kind === keepsakeFor({ id: "new", ...values }))?.label})`
+                  : "Pick for me"}
+              </option>
+              {KEEPSAKES.map((k) => (
+                <option key={k.kind} value={k.kind}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <button
+            type="button"
+            className={`${btnGhost} self-start`}
+            onClick={() => setDrawing(true)}
+          >
+            Draw your own instead
+          </button>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Album" htmlFor={id("albumId")} error={errors.albumId}>

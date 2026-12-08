@@ -1,5 +1,6 @@
 import type { Memory } from "@/lib/data/types";
 import { MemoryArt } from "./MemoryArt";
+import { SketchArt } from "./SketchArt";
 
 /** The picture for a memory: its first photo, or its illustration. Decorative on cards. */
 export function MemoryMedia({ memory, className = "" }: { memory: Memory; className?: string }) {
@@ -10,5 +11,7 @@ export function MemoryMedia({ memory, className = "" }: { memory: Memory; classN
       <img src={memory.photos[0]} alt="" className={`h-full w-full object-cover ${className}`} />
     );
   }
+  if (memory.sketch)
+    return <SketchArt sketch={memory.sketch} className={`h-full w-full p-3 ${className}`} />;
   return <MemoryArt art={memory.art ?? "leaf"} className={`h-full w-full ${className}`} />;
 }

@@ -1,5 +1,6 @@
 import { ValidationError } from "./errors";
 import { isValidDay } from "./adventures";
+import { validateSketch } from "./sketch";
 import { KEEPSAKE_KINDS, clampPlacement } from "./world";
 import type { AlbumInput, ArtKey, Memory, MemoryInput, Placement } from "./types";
 
@@ -31,6 +32,7 @@ export function emptyMemoryInput(date = ""): MemoryInput {
     photos: [],
     art: null,
     keepsake: null,
+    sketch: null,
   };
 }
 
@@ -89,6 +91,12 @@ export function validateMemoryInput(input: MemoryInput, refs: MemoryReferences):
   if (value.art && !ART_KEYS.includes(value.art)) errors.art = "Unknown artwork";
   if (value.keepsake && !KEEPSAKE_KINDS.includes(value.keepsake))
     errors.keepsake = "Unknown keepsake";
+  try {
+    value.sketch = validateSketch(value.sketch);
+  } catch (e) {
+    if (!(e instanceof ValidationError)) throw e;
+    errors.sketch = e.errors.sketch;
+  }
 
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return value;
@@ -131,5 +139,6 @@ export function memoryToInput(m: Memory): MemoryInput {
     photos: [...m.photos],
     art: m.art,
     keepsake: m.keepsake ?? null,
+    sketch: m.sketch ?? null,
   };
 }

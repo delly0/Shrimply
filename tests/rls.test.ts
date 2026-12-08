@@ -336,6 +336,9 @@ describe("display names", () => {
     await db.exec(
       readFileSync(join(__dirname, "../supabase/migrations/0004_terrariums.sql"), "utf8"),
     );
+    await db.exec(
+      readFileSync(join(__dirname, "../supabase/migrations/0005_sketches.sql"), "utf8"),
+    );
   });
 });
 
@@ -492,5 +495,73 @@ describe("terrariums", () => {
     ).rows;
     expect(rows[0].terrarium_id).not.toBeNull();
     expect((await old.query("select * from terrariums")).rows).toHaveLength(1);
+  });
+});
+
+describe("sketches", () => {
+  let world: string;
+  const good = JSON.stringify({
+    kind: "animal",
+    strokes: [{ color: "#344c3c", width: 4, points: [[1, 2]] }],
+  });
+
+  beforeAll(async () => {
+    world = (
+      await db.query<{ world_id: string }>(
+        "select world_id from world_members where user_id = $1",
+        [ALICE],
+      )
+    ).rows[0].world_id;
+  });
+
+  it("stores a drawing on a memory for either member to see", async () => {
+    await as(
+      ALICE,
+      "insert into memories (world_id, title, date, sketch) values ($1, 'Drawn', '2026-12-09', $2::jsonb)",
+      [world, good],
+    );
+    const seen = await as<{ sketch: { kind: string } }>(
+      BEN,
+      "select sketch from memories where title = 'Drawn'",
+    );
+    expect(seen[0].sketch.kind).toBe("animal");
+  });
+
+  it("keeps strangers out of it", async () => {
+    expect(await as(CARA, "select * from memories where title = 'Drawn'")).toHaveLength(0);
+    await as(CARA, "update memories set sketch = null where title = 'Drawn'");
+    expect(
+      (await as<{ sketch: unknown }>(ALICE, "select sketch from memories where title = 'Drawn'"))[0]
+        .sketch,
+    ).not.toBeNull();
+  });
+
+  it.each([
+    ["an unknown kind", '{"kind":"rock","strokes":[{}]}'],
+    ["no strokes", '{"kind":"item","strokes":[]}'],
+    ["strokes that aren't a list", '{"kind":"item","strokes":"x"}'],
+    ["something that isn't an object", "[1,2]"],
+    [
+      "too many strokes",
+      JSON.stringify({ kind: "item", strokes: Array.from({ length: 41 }, () => ({})) }),
+    ],
+    [
+      "an enormous drawing",
+      JSON.stringify({ kind: "item", strokes: [{ pad: "x".repeat(61000) }] }),
+    ],
+  ])("refuses %s", async (_, bad) => {
+    await expect(
+      as(
+        ALICE,
+        "insert into memories (world_id, title, date, sketch) values ($1, 'Bad', '2026-12-09', $2::jsonb)",
+        [world, bad],
+      ),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("is safe to run again", async () => {
+    await db.exec(
+      readFileSync(join(__dirname, "../supabase/migrations/0005_sketches.sql"), "utf8"),
+    );
   });
 });

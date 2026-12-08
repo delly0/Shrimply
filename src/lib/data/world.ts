@@ -63,6 +63,7 @@ export function buildDecorations(base: Decoration[], memories: Memory[]): Decora
       name: m.title,
       size: (m.photos.length > 0 ? "large" : "small") as Decoration["size"],
       memoryId: m.id,
+      ...(m.sketch ? { sketch: m.sketch } : {}),
     };
     if (m.placement) {
       const p = clampPlacement(m.placement);

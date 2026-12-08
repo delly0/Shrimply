@@ -1,3 +1,4 @@
+import { SketchStrokes } from "@/components/memories/SketchArt";
 import type { Decoration } from "@/lib/data/types";
 
 const GROUND = 505; // y of the substrate surface in the 1000x600 scene
@@ -192,19 +193,24 @@ export function keepsakeSpot(d: Decoration): { left: number; top: number } {
 /** Renders one decoration. Keepsakes from photo memories are drawn larger. */
 export function DecorationShape({ decoration }: { decoration: Decoration }) {
   const Shape = SHAPES[decoration.kind];
-  const base = decoration.size === "large" ? 1 : 0.72;
+  const sketch = decoration.sketch;
+  // A drawing is 100 units square; scale it up to stand about as tall as a preset.
+  const base = (decoration.size === "large" ? 1 : 0.72) * (sketch ? 1.8 : 1);
   const placed = decoration.y !== undefined;
   const scale = placed ? base * (0.8 + 0.4 * (decoration.y! / 100)) : base;
   const dy = placed ? depthOffset(decoration.y!) : decoration.layer === "front" ? -16 : 0;
   return (
     <g
-      transform={`translate(${decoration.x * 10} ${dy}) translate(0 ${GROUND}) scale(${scale}) translate(0 ${-GROUND})`}
+      transform={`translate(${decoration.x * 10} ${dy}) translate(0 ${GROUND}) scale(${scale}) ${
+        sketch ? "translate(-50 -100)" : `translate(0 ${-GROUND})`
+      }`}
+      data-sketch={sketch?.kind}
       data-decoration={decoration.kind}
       data-size={decoration.size}
       data-memory={decoration.memoryId ?? undefined}
     >
       <title>{decoration.name}</title>
-      <Shape />
+      {sketch ? <SketchStrokes sketch={sketch} /> : <Shape />}
     </g>
   );
 }

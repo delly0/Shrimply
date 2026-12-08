@@ -7,6 +7,21 @@ export type Season = "spring" | "summer" | "autumn" | "winter";
 export type DecorationKind =
   "fern" | "moss" | "stone" | "driftwood" | "waterplant" | "mushroom" | "pebbles" | "lantern";
 
+export type SketchKind = "item" | "animal" | "plant";
+
+/** One pen stroke, on a 100 by 100 square. */
+export interface SketchStroke {
+  color: string;
+  width: number;
+  points: [number, number][];
+}
+
+/** A keepsake the two of you drew yourselves. */
+export interface Sketch {
+  kind: SketchKind;
+  strokes: SketchStroke[];
+}
+
 export interface Decoration {
   id: string;
   kind: DecorationKind;
@@ -22,6 +37,8 @@ export interface Decoration {
   layer: "back" | "mid" | "front";
   /** Memories with photos grow bigger keepsakes. */
   size: "small" | "large";
+  /** Drawn by hand instead of a preset design. */
+  sketch?: Sketch;
   /** The memory this keepsake stands for. Null for the world's starting decorations. */
   memoryId: string | null;
 }
@@ -133,6 +150,8 @@ export interface MemoryInput {
   art: ArtKey | null;
   /** The object this memory becomes in the terrarium. Null lets the app choose. */
   keepsake: DecorationKind | null;
+  /** Your own drawing for the terrarium. It replaces the preset keepsake. */
+  sketch?: Sketch | null;
 }
 
 /** A spot the pair chose in the terrarium: x across (0-100), y front to back (0-100). */

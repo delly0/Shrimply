@@ -115,3 +115,37 @@ test("a kept memory grows the terrarium, bigger with a photo, and opens from the
   await page.getByRole("link", { name: "Open memory: Lantern walk" }).click({ force: true });
   await expect(page.getByRole("dialog", { name: "Lantern walk" })).toBeVisible();
 });
+
+test("draws your own keepsake, and it stands in the terrarium instead of a preset", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Keep a memory" }).click();
+  const dialog = page.getByRole("dialog", { name: "Keep a memory" });
+  await dialog.getByLabel("What happened?").fill("Our pond frog");
+  await dialog.getByRole("button", { name: "Draw your own instead" }).click();
+
+  const canvas = dialog.getByTestId("sketch-canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  await dialog.getByRole("radio", { name: "Fern" }).click();
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.85);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.25, { steps: 8 });
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.85, { steps: 8 });
+  await page.mouse.up();
+  await expect(canvas.locator("path")).toHaveCount(1);
+  await dialog.locator("label", { hasText: "Animal" }).click();
+  await dialog.getByRole("button", { name: "Use this drawing" }).click();
+  await expect(dialog.getByTestId("sketch-chosen")).toContainText("Your drawing (animal)");
+  await dialog.getByRole("button", { name: "Keep it" }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(
+    cards(page).filter({ hasText: "Our pond frog" }).getByTestId("sketch-art"),
+  ).toBeVisible();
+
+  await page.goto("/");
+  await expect(page.locator('[data-memory][data-sketch="animal"]')).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator('[data-memory][data-sketch="animal"]')).toHaveCount(1);
+});

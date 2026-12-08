@@ -6,6 +6,7 @@ import type {
   DecorationKind,
   Memory,
   ShrimpColor,
+  Sketch,
   Terrarium,
 } from "./types";
 
@@ -46,6 +47,7 @@ export interface MemoryRow {
   terrarium_x?: number | null;
   terrarium_y?: number | null;
   terrarium_id?: string | null;
+  sketch?: Sketch | null;
   created_at: string;
   created_by?: string | null;
 }
@@ -97,6 +99,7 @@ export const toMemory = (r: MemoryRow, urls: ReadonlyMap<string, string>): Memor
   keepsake: r.keepsake,
   placement:
     r.terrarium_x != null && r.terrarium_y != null ? { x: r.terrarium_x, y: r.terrarium_y } : null,
+  sketch: r.sketch ?? null,
   terrariumId: r.terrarium_id ?? null,
   createdAt: r.created_at,
   createdBy: r.created_by ?? null,

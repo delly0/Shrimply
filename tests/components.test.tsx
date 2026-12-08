@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Shrimp } from "@/components/world/Shrimp";
 import { Terrarium } from "@/components/world/Terrarium";
 import { KeepsakesCard } from "@/components/world/KeepsakesCard";
 import { HomeView } from "@/components/world/HomeView";
+import { SketchPad } from "@/components/memories/SketchPad";
+import { MemoryForm } from "@/components/memories/MemoryForm";
+import { SketchArt } from "@/components/memories/SketchArt";
 import { ShelfView } from "@/components/world/ShelfView";
 import { MemoriesView } from "@/components/memories/MemoriesView";
 import { AdventuresView } from "@/components/adventures/AdventuresView";
@@ -268,6 +271,169 @@ describe("ShelfView", () => {
     );
     expect(await screen.findByText(/isn't on your shelf/)).toBeInTheDocument();
     search = "";
+  });
+});
+
+describe("SketchPad", () => {
+  // jsdom has no layout or pointer events: give the canvas a 200px square and use mouse events.
+  const draw = (canvas: Element, from: [number, number], to: [number, number]) => {
+    fireEvent.pointerDown(canvas, { clientX: from[0], clientY: from[1], pointerId: 1 });
+    fireEvent.pointerMove(canvas, {
+      clientX: (from[0] + to[0]) / 2,
+      clientY: (from[1] + to[1]) / 2,
+    });
+    fireEvent.pointerMove(canvas, { clientX: to[0], clientY: to[1] });
+    fireEvent.pointerUp(canvas, { clientX: to[0], clientY: to[1] });
+  };
+  const setup = () => {
+    (window as unknown as { PointerEvent: unknown }).PointerEvent = window.MouseEvent;
+    Element.prototype.setPointerCapture = vi.fn();
+    SVGElement.prototype.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 200,
+        height: 200,
+        right: 200,
+        bottom: 200,
+        x: 0,
+        y: 0,
+      }) as DOMRect;
+  };
+
+  it("draws strokes, undoes them, and hands back the drawing", async () => {
+    setup();
+    const onDone = vi.fn();
+    render(<SketchPad initial={null} onDone={onDone} onCancel={vi.fn()} />);
+    const canvas = screen.getByTestId("sketch-canvas");
+    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Coral" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Bold" }));
+    draw(canvas, [20, 180], [100, 40]);
+    draw(canvas, [120, 180], [160, 60]);
+    expect(canvas.querySelectorAll("path")).toHaveLength(2);
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(canvas.querySelectorAll("path")).toHaveLength(1);
+
+    await userEvent.click(screen.getByLabelText(/Plant/));
+    await userEvent.click(screen.getByRole("button", { name: "Use this drawing" }));
+    const sketch = onDone.mock.calls[0][0];
+    expect(sketch.kind).toBe("plant");
+    expect(sketch.strokes).toHaveLength(1);
+    expect(sketch.strokes[0]).toMatchObject({ color: "#c47a5f", width: 7 });
+    expect(sketch.strokes[0].points[0]).toEqual([10, 90]);
+    expect(sketch.strokes[0].points.at(-1)).toEqual([50, 20]);
+  });
+
+  it("asks for a drawing before it will save one", async () => {
+    setup();
+    const onDone = vi.fn();
+    render(<SketchPad initial={null} onDone={onDone} onCancel={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Use this drawing" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Draw something first");
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("clears, and can be cancelled", async () => {
+    setup();
+    const onCancel = vi.fn();
+    render(<SketchPad initial={null} onDone={vi.fn()} onCancel={onCancel} />);
+    const canvas = screen.getByTestId("sketch-canvas");
+    draw(canvas, [10, 10], [90, 90]);
+    expect(canvas.querySelectorAll("path")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(canvas.querySelectorAll("path")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Never mind" }));
+    expect(onCancel).toHaveBeenCalled();
+  });
+
+  it("starts from an existing drawing", () => {
+    setup();
+    const initial = {
+      kind: "animal" as const,
+      strokes: [
+        {
+          color: "#344c3c",
+          width: 4,
+          points: [
+            [1, 1],
+            [9, 9],
+          ] as [number, number][],
+        },
+      ],
+    };
+    render(<SketchPad initial={initial} onDone={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByTestId("sketch-canvas").querySelectorAll("path")).toHaveLength(1);
+    expect(screen.getByLabelText(/Animal/)).toBeChecked();
+  });
+
+  it("renders a drawing as art", () => {
+    const { container } = render(
+      <SketchArt
+        sketch={{ kind: "item", strokes: [{ color: "#344c3c", width: 2, points: [[5, 5]] }] }}
+      />,
+    );
+    expect(container.querySelector("path")).not.toBeNull();
+  });
+});
+
+describe("MemoryForm drawing option", () => {
+  const props = {
+    initial: emptyMemoryInput("2026-12-06"),
+    albums: [],
+    adventures: [],
+    submitLabel: "Keep it",
+    onCancel: vi.fn(),
+  };
+
+  it("offers a preset or your own drawing, and sends the drawing", async () => {
+    (window as unknown as { PointerEvent: unknown }).PointerEvent = window.MouseEvent;
+    Element.prototype.setPointerCapture = vi.fn();
+    SVGElement.prototype.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 200,
+        height: 200,
+        right: 200,
+        bottom: 200,
+        x: 0,
+        y: 0,
+      }) as DOMRect;
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<MemoryForm {...props} onSubmit={onSubmit} />);
+    await userEvent.type(screen.getByLabelText("What happened?"), "Pond day");
+    expect(screen.getByLabelText("In the terrarium")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Draw your own instead" }));
+    expect(screen.queryByLabelText("In the terrarium")).toBeNull();
+    const canvas = screen.getByTestId("sketch-canvas");
+    fireEvent.pointerDown(canvas, { clientX: 20, clientY: 180, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 100, clientY: 60 });
+    fireEvent.pointerUp(canvas, { clientX: 100, clientY: 60 });
+    await userEvent.click(screen.getByLabelText(/Animal/));
+    await userEvent.click(screen.getByRole("button", { name: "Use this drawing" }));
+
+    const chosen = screen.getByTestId("sketch-chosen");
+    expect(chosen).toHaveTextContent("Your drawing (animal)");
+    await userEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(onSubmit.mock.calls[0][0].sketch).toMatchObject({ kind: "animal" });
+  });
+
+  it("goes back to a preset", async () => {
+    const initial = {
+      ...emptyMemoryInput("2026-12-06"),
+      sketch: {
+        kind: "item" as const,
+        strokes: [{ color: "#344c3c", width: 4, points: [[1, 1]] as [number, number][] }],
+      },
+    };
+    render(<MemoryForm {...props} initial={initial} onSubmit={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Use a preset instead" }));
+    expect(screen.getByLabelText("In the terrarium")).toBeInTheDocument();
+    expect(screen.queryByTestId("sketch-chosen")).toBeNull();
   });
 });
 
