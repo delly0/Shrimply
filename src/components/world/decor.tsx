@@ -1,3 +1,4 @@
+import { motionFor } from "./motion";
 import { SketchStrokes } from "@/components/memories/SketchArt";
 import type { Decoration } from "@/lib/data/types";
 
@@ -199,6 +200,7 @@ export function DecorationShape({ decoration }: { decoration: Decoration }) {
   const placed = decoration.y !== undefined;
   const scale = placed ? base * (0.8 + 0.4 * (decoration.y! / 100)) : base;
   const dy = placed ? depthOffset(decoration.y!) : decoration.layer === "front" ? -16 : 0;
+  const motion = motionFor(decoration, scale);
   return (
     <g
       transform={`translate(${decoration.x * 10} ${dy}) translate(0 ${GROUND}) scale(${scale}) ${
@@ -210,7 +212,25 @@ export function DecorationShape({ decoration }: { decoration: Decoration }) {
       data-memory={decoration.memoryId ?? undefined}
     >
       <title>{decoration.name}</title>
-      {sketch ? <SketchStrokes sketch={sketch} /> : <Shape />}
+      {sketch ? (
+        <g
+          className={motion ? `sketch-${motion.kind}` : undefined}
+          style={
+            motion
+              ? ({
+                  "--l": motion.left,
+                  "--r": motion.right,
+                  "--dur": `${motion.duration}s`,
+                  "--delay": `${motion.delay}s`,
+                } as React.CSSProperties)
+              : undefined
+          }
+        >
+          <SketchStrokes sketch={sketch} />
+        </g>
+      ) : (
+        <Shape />
+      )}
     </g>
   );
 }

@@ -165,6 +165,48 @@ describe("HomeView", () => {
   });
 });
 
+describe("moving keepsakes", () => {
+  const line = [
+    {
+      color: "#344c3c",
+      width: 4,
+      points: [
+        [10, 90],
+        [40, 20],
+      ] as [number, number][],
+    },
+  ];
+  const worldWith = async () => {
+    const world = await createFixtureRepository().getWorld();
+    const kept = world.decorations.filter((d) => d.memoryId);
+    const sketches = ["item", "animal", "plant"] as const;
+    world.decorations = world.decorations.map((d) => {
+      const i = kept.indexOf(d);
+      return i >= 0 && i < 3 ? { ...d, sketch: { kind: sketches[i], strokes: line } } : d;
+    });
+    return world;
+  };
+
+  it("sways plants and wanders animals, and leaves items and presets alone", async () => {
+    const { container } = render(<Terrarium world={await worldWith()} />);
+    expect(container.querySelectorAll(".sketch-animal")).toHaveLength(1);
+    expect(container.querySelectorAll(".sketch-plant")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-sketch]")).toHaveLength(3);
+    expect(container.querySelector('[data-sketch="item"] .sketch-animal')).toBeNull();
+    expect(container.querySelector('[data-sketch="item"] .sketch-plant')).toBeNull();
+    const animal = container.querySelector<SVGGElement>(".sketch-animal")!;
+    expect(animal.style.getPropertyValue("--dur")).toMatch(/^\d+(\.\d+)?s$/);
+    expect(Number(animal.style.getPropertyValue("--l"))).toBeGreaterThanOrEqual(0);
+  });
+
+  it("holds the terrarium still while arranging", async () => {
+    render(<Terrarium world={await worldWith()} onMove={vi.fn()} />);
+    expect(screen.getByTestId("terrarium")).not.toHaveAttribute("data-arranging");
+    await userEvent.click(screen.getByRole("button", { name: "Arrange" }));
+    expect(screen.getByTestId("terrarium")).toHaveAttribute("data-arranging", "true");
+  });
+});
+
 describe("terrarium shelves in the home view", () => {
   const renderHome = async () => {
     const repo = createFixtureRepository();
