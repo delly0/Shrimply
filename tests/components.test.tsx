@@ -6,6 +6,7 @@ import { Shrimp } from "@/components/world/Shrimp";
 import { Terrarium } from "@/components/world/Terrarium";
 import { KeepsakesCard } from "@/components/world/KeepsakesCard";
 import { HomeView } from "@/components/world/HomeView";
+import { ShelfView } from "@/components/world/ShelfView";
 import { MemoriesView } from "@/components/memories/MemoriesView";
 import { AdventuresView } from "@/components/adventures/AdventuresView";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -158,6 +159,115 @@ describe("HomeView", () => {
 
     expect(await screen.findByText("9 keepsakes")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open memory: Lantern walk" })).toBeInTheDocument();
+  });
+});
+
+describe("terrarium shelves in the home view", () => {
+  const renderHome = async () => {
+    const repo = createFixtureRepository();
+    const [world, summaries, activity] = await Promise.all([
+      repo.getWorld(),
+      repo.getSectionSummaries(),
+      repo.getRecentActivity(3),
+    ]);
+    render(
+      <ToastProvider>
+        <RepositoryProvider repository={repo}>
+          <HomeView initialWorld={world} initialSummaries={summaries} initialActivity={activity} />
+        </RepositoryProvider>
+      </ToastProvider>,
+    );
+    return repo;
+  };
+
+  it("shows two shrimp and lets you change the colour of yours", async () => {
+    await renderHome();
+    expect(screen.getByTestId("shrimp")).toHaveAttribute("data-color", "coral");
+    expect(screen.getByTestId("shrimp-partner")).toHaveAttribute("data-color", "coral");
+    const group = screen.getByRole("radiogroup", { name: "Your shrimp's colour" });
+    await userEvent.click(within(group).getByRole("radio", { name: "Sky" }));
+    await waitFor(() => expect(screen.getByTestId("shrimp")).toHaveAttribute("data-color", "sky"));
+    expect(screen.getByTestId("shrimp-partner")).toHaveAttribute("data-color", "coral");
+    expect(within(group).getByRole("radio", { name: "Sky" })).toBeChecked();
+  });
+
+  it("closes the terrarium when asked, onto the shelf, and starts an empty one", async () => {
+    const repo = await renderHome();
+    expect(await screen.findByText("8 keepsakes")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close this terrarium" }));
+    const dialog = await screen.findByRole("dialog", { name: "Close this terrarium?" });
+    await userEvent.type(within(dialog).getByLabelText(/A name for it/), "Winter");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close it" }));
+
+    expect(await screen.findByText("0 keepsakes")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const [open, shelved] = await repo.listTerrariums();
+    expect(open.memoryCount).toBe(0);
+    expect(shelved).toMatchObject({ name: "Winter", memoryCount: 8 });
+  });
+
+  it("lets you change your mind", async () => {
+    const repo = await renderHome();
+    await userEvent.click(screen.getByRole("button", { name: "Close this terrarium" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Not yet" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await repo.listTerrariums()).toHaveLength(1);
+  });
+
+  it("explains a name that is too long", async () => {
+    await renderHome();
+    await userEvent.click(screen.getByRole("button", { name: "Close this terrarium" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText(/A name for it/), "x".repeat(41));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close it" }));
+    expect(await within(dialog).findByText(/under 40 characters/)).toBeInTheDocument();
+  });
+
+  it("links to the shelf", async () => {
+    await renderHome();
+    expect(screen.getByRole("link", { name: "Our shelf" })).toHaveAttribute("href", "/shelf");
+  });
+});
+
+describe("ShelfView", () => {
+  it("lists the open tank and each closed one, and opens a closed one as it was", async () => {
+    const repo = createFixtureRepository();
+    const closed = await repo.closeTerrarium("Autumn");
+    await repo.createMemory({ ...emptyMemoryInput("2026-12-06"), title: "Fresh start" });
+    search = "";
+    const { unmount } = render(
+      <RepositoryProvider repository={repo}>
+        <ShelfView />
+      </RepositoryProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Autumn" })).toBeInTheDocument();
+    expect(screen.getByText(/8 keepsakes/)).toBeInTheDocument();
+    expect(screen.getByText(/1 keepsake$/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Filling now" })).toHaveAttribute("href", "/");
+    expect(screen.getAllByRole("button", { name: "Look inside" })).toHaveLength(1);
+    unmount();
+
+    search = `tank=${closed.id}`;
+    render(
+      <RepositoryProvider repository={repo}>
+        <ShelfView />
+      </RepositoryProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Autumn", level: 1 })).toBeInTheDocument();
+    expect(screen.getAllByTestId("keepsake")).toHaveLength(8);
+    expect(screen.queryByRole("link", { name: "Open memory: Fresh start" })).toBeNull();
+    search = "";
+  });
+
+  it("says so when the terrarium isn't there", async () => {
+    search = "tank=nope";
+    render(
+      <RepositoryProvider repository={createFixtureRepository()}>
+        <ShelfView />
+      </RepositoryProvider>,
+    );
+    expect(await screen.findByText(/isn't on your shelf/)).toBeInTheDocument();
+    search = "";
   });
 });
 

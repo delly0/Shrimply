@@ -1,4 +1,6 @@
 import { useId } from "react";
+import { shrimpPalette } from "@/lib/data/terrariums";
+import type { ShrimpColor } from "@/lib/data/types";
 
 export type ShrimpMood = "idle" | "happy" | "sleepy" | "curious";
 
@@ -10,6 +12,8 @@ interface ShrimpProps {
   /** Gentle leg and feeler motion. Respects reduced-motion via global CSS. */
   animated?: boolean;
   title?: string;
+  /** Which colour this shrimp is. Coral unless chosen. */
+  color?: ShrimpColor;
 }
 
 /**
@@ -23,7 +27,9 @@ export function Shrimp({
   className,
   animated = true,
   title,
+  color = "coral",
 }: ShrimpProps) {
+  const pal = shrimpPalette(color);
   const uid = useId().replace(/:/g, "");
   const body = `body-${uid}`;
   const shine = `shine-${uid}`;
@@ -39,9 +45,9 @@ export function Shrimp({
     >
       <defs>
         <linearGradient id={body} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f0b9a0" />
-          <stop offset="0.55" stopColor="#e2a58c" />
-          <stop offset="1" stopColor="#c47a5f" />
+          <stop offset="0" stopColor={pal.light} />
+          <stop offset="0.55" stopColor={pal.mid} />
+          <stop offset="1" stopColor={pal.dark} />
         </linearGradient>
         <linearGradient id={shine} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#fff" stopOpacity="0" />
@@ -53,7 +59,7 @@ export function Shrimp({
       {/* feelers */}
       <g
         fill="none"
-        stroke="#c47a5f"
+        stroke={pal.dark}
         strokeWidth="1.1"
         strokeLinecap="round"
         className={animated ? "animate-sway origin-[74px_22px]" : undefined}
@@ -63,7 +69,7 @@ export function Shrimp({
       </g>
 
       {/* legs */}
-      <g stroke="#c47a5f" strokeWidth="1.2" strokeLinecap="round">
+      <g stroke={pal.dark} strokeWidth="1.2" strokeLinecap="round">
         {[30, 38, 46, 54, 62].map((x, i) => (
           <path
             key={x}
@@ -75,7 +81,7 @@ export function Shrimp({
       </g>
 
       {/* tail fan */}
-      <g fill="#d68f74" fillOpacity="0.9" stroke="#c47a5f" strokeWidth="0.8">
+      <g fill={pal.mid} fillOpacity="0.9" stroke={pal.dark} strokeWidth="0.8">
         <path d="M14 38c-5 0-10-2-12-7 6-1 11 1 15 5z" />
         <path d="M15 41c-5 3-9 6-9 12 6-1 11-4 14-9z" />
         <path d="M17 38c-3 4-3 9-1 13 4-2 6-6 6-10z" />
@@ -86,11 +92,11 @@ export function Shrimp({
         d="M14 36C14 20 28 10 46 10c14 0 26 6 28 16 1 5-2 10-8 11-6 1-9-4-16-4-9 0-14 6-20 8-6 2-10 0-10-5z"
         fill={`url(#${body})`}
         fillOpacity="0.93"
-        stroke="#c47a5f"
+        stroke={pal.dark}
         strokeWidth="1"
       />
       {/* segments */}
-      <g fill="none" stroke="#b86c52" strokeOpacity="0.55" strokeWidth="1" strokeLinecap="round">
+      <g fill="none" stroke={pal.dark} strokeOpacity="0.55" strokeWidth="1" strokeLinecap="round">
         <path d="M26 16c3 6 3 14 0 20" />
         <path d="M34 12c3 7 3 15 0 21" />
         <path d="M43 10.5c3 7 3 14 0 19" />
@@ -108,8 +114,8 @@ export function Shrimp({
       {/* head: rostrum + eye */}
       <path
         d="M70 24l11-2-9 7z"
-        fill="#e2a58c"
-        stroke="#c47a5f"
+        fill={pal.mid}
+        stroke={pal.dark}
         strokeWidth="0.9"
         strokeLinejoin="round"
       />

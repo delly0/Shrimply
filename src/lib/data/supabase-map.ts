@@ -1,4 +1,13 @@
-import type { Adventure, Album, DecorationKind, Memory, ArtKey } from "./types";
+import { DEFAULT_SHRIMP, isShrimpColor } from "./terrariums";
+import type {
+  Adventure,
+  Album,
+  ArtKey,
+  DecorationKind,
+  Memory,
+  ShrimpColor,
+  Terrarium,
+} from "./types";
 
 /** Rows as they sit in Postgres (snake_case). The mapping lives here so it can be tested alone. */
 export interface AdventureRow {
@@ -36,6 +45,7 @@ export interface MemoryRow {
   keepsake: DecorationKind | null;
   terrarium_x?: number | null;
   terrarium_y?: number | null;
+  terrarium_id?: string | null;
   created_at: string;
   created_by?: string | null;
 }
@@ -87,9 +97,38 @@ export const toMemory = (r: MemoryRow, urls: ReadonlyMap<string, string>): Memor
   keepsake: r.keepsake,
   placement:
     r.terrarium_x != null && r.terrarium_y != null ? { x: r.terrarium_x, y: r.terrarium_y } : null,
+  terrariumId: r.terrarium_id ?? null,
   createdAt: r.created_at,
   createdBy: r.created_by ?? null,
 });
+
+export interface TerrariumRow {
+  id: string;
+  world_id: string;
+  name: string | null;
+  shrimp_colors: Record<string, string> | null;
+  started_at: string;
+  closed_at: string | null;
+}
+
+/** `me` is the signed-in person; the other colour in the row belongs to their partner. */
+export const toTerrarium = (r: TerrariumRow, me: string | null, memoryCount: number): Terrarium => {
+  const colors = r.shrimp_colors ?? {};
+  const theirs = Object.entries(colors).find(([id]) => id !== me)?.[1];
+  return {
+    id: r.id,
+    name: r.name,
+    startedAt: r.started_at,
+    closedAt: r.closed_at,
+    shrimp: {
+      mine: isShrimpColor(me ? colors[me] : undefined)
+        ? (colors[me!] as ShrimpColor)
+        : DEFAULT_SHRIMP,
+      partner: isShrimpColor(theirs) ? theirs : DEFAULT_SHRIMP,
+    },
+    memoryCount,
+  };
+};
 
 /** Decodes a `data:image/...;base64,` URL (as made by the photo resizer) for upload. */
 export function dataUrlToBlob(dataUrl: string): Blob {

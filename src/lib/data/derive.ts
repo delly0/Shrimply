@@ -6,6 +6,7 @@ import type {
   Memory,
   Season,
   SectionSummary,
+  Terrarium,
   World,
 } from "./types";
 import { buildDecorations, progressFor } from "./world";
@@ -21,9 +22,10 @@ export interface WorldBase {
   hotspots: Hotspot[];
 }
 
-export function deriveWorld(base: WorldBase, memories: Memory[]): World {
+export function deriveWorld(base: WorldBase, memories: Memory[], terrarium: Terrarium): World {
   return {
     ...base.world,
+    terrarium,
     progress: progressFor(memories),
     decorations: buildDecorations(structuredClone(base.decorations), memories),
     hotspots: structuredClone(base.hotspots),

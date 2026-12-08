@@ -9,6 +9,8 @@ import type {
   MemoryInput,
   Placement,
   SectionSummary,
+  ShrimpColor,
+  Terrarium,
   World,
 } from "./types";
 
@@ -26,7 +28,17 @@ export interface ShrimplyRepository {
   /** Which backing store this is — useful for a "demo" badge in the UI. */
   readonly mode: "local" | "live";
 
-  getWorld(): Promise<World>;
+  /** The tank you're filling now, or a specific one from the shelf. */
+  getWorld(terrariumId?: string): Promise<World>;
+  /** Every tank, the one you're filling first, then closed ones newest first. */
+  listTerrariums(): Promise<Terrarium[]>;
+  /**
+   * Closes the current tank (it moves to the shelf, as it is) and opens a fresh one.
+   * Returns the tank that was closed. The name is optional.
+   */
+  closeTerrarium(name?: string): Promise<Terrarium>;
+  /** Sets the colour of your own shrimp in an open tank. */
+  setShrimpColor(terrariumId: string, color: ShrimpColor): Promise<Terrarium>;
   getSectionSummaries(): Promise<SectionSummary[]>;
   getRecentActivity(limit?: number): Promise<ActivityItem[]>;
 

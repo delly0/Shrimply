@@ -24,6 +24,12 @@ Paste everything in `supabase/migrations/0003_keepsake_placement.sql` and click 
 safe to run more than once. This lets either of you drag keepsakes around the terrarium, and
 the other sees them move.
 
+## 2c. Terrarium shelves (fourth paste)
+
+Paste everything in `supabase/migrations/0004_terrariums.sql` and click **Run**. It's safe to
+run more than once. It puts everything you've kept so far into your first terrarium, and lets
+you close a terrarium onto the shelf and choose a colour for each of your shrimp.
+
 ## 3. Check the sign-in settings
 
 In **Authentication**:

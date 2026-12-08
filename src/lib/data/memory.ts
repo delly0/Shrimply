@@ -5,6 +5,7 @@ import {
   emptyAdventureInput,
   validateAdventureInput,
 } from "./adventures";
+import { DEFAULT_SHRIMP, UNSTARTED, validateShrimpColor, validateTankName } from "./terrariums";
 import { byNewest, deriveActivity, deriveSummaries, deriveWorld } from "./derive";
 import {
   emptyMemoryInput,
@@ -23,6 +24,8 @@ import type {
   MemoryInput,
   Season,
   SectionSummary,
+  ShrimpColor,
+  Terrarium,
 } from "./types";
 
 export interface StorageLike {
@@ -40,6 +43,8 @@ export interface MemoryRepositoryOptions {
   adventures: StoredAdventure[];
   memories: Memory[];
   albums: Album[];
+  /** Tanks already on the shelf. A fresh open one is made if there isn't any. */
+  terrariums?: StoredTerrarium[];
   /** Summaries and activity for sections that aren't built yet. */
   otherSummaries: SectionSummary[];
   otherActivity: ActivityItem[];
@@ -47,6 +52,9 @@ export interface MemoryRepositoryOptions {
   storage?: StorageLike;
   storageKey?: string;
 }
+
+/** A tank as kept on this device (no counts; those are worked out). */
+export type StoredTerrarium = Omit<Terrarium, "memoryCount">;
 
 const clone = <T>(v: T): T => structuredClone(v);
 
@@ -88,6 +96,14 @@ function isMemoryList(v: unknown): v is Memory[] {
   );
 }
 
+function isTankList(v: unknown): v is StoredTerrarium[] {
+  return (
+    Array.isArray(v) &&
+    v.every((t) => isObject(t) && typeof t.id === "string" && typeof t.startedAt === "string") &&
+    v.filter((t) => isObject(t) && t.closedAt == null).length === 1
+  );
+}
+
 function isAlbumList(v: unknown): v is Album[] {
   return (
     Array.isArray(v) &&
@@ -105,6 +121,23 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
   let adventures: StoredAdventure[] = clone(opts.adventures);
   let memories: Memory[] = clone(opts.memories);
   let albums: Album[] = clone(opts.albums);
+  const freshTank = (first = false): StoredTerrarium => ({
+    id: first ? "tank_first" : newId("tank"),
+    name: null,
+    startedAt: first ? UNSTARTED : new Date().toISOString(),
+    closedAt: null,
+    shrimp: { mine: DEFAULT_SHRIMP, partner: DEFAULT_SHRIMP },
+  });
+  let tanks: StoredTerrarium[] = clone(opts.terrariums ?? []);
+  if (!tanks.some((t) => !t.closedAt)) tanks = [freshTank(tanks.length === 0), ...tanks];
+  const openTank = () => tanks.find((t) => !t.closedAt)!;
+  /** Memories from before tanks existed live in the open one. */
+  const tankOf = (m: Memory) =>
+    tanks.find((t) => t.id === m.terrariumId) ?? tanks.find((t) => !t.closedAt)!;
+  const withCount = (t: StoredTerrarium): Terrarium => ({
+    ...clone(t),
+    memoryCount: memories.filter((m) => tankOf(m).id === t.id).length,
+  });
   let saveFailed = false;
   const listeners = new Set<() => void>();
 
@@ -113,7 +146,10 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
   const persist = () => {
     if (!opts.storage) return;
     try {
-      opts.storage.setItem(key, JSON.stringify({ adventures, memories, albums }));
+      opts.storage.setItem(
+        key,
+        JSON.stringify({ adventures, memories, albums, terrariums: tanks }),
+      );
       saveFailed = false;
     } catch {
       // Storage can be full or blocked (private windows). The app keeps working in
@@ -122,7 +158,15 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
     }
   };
 
+  /** The first tank starts when anything first happens on this device. */
+  const stamp = () => {
+    tanks = tanks.map((t) =>
+      t.startedAt === UNSTARTED ? { ...t, startedAt: new Date().toISOString() } : t,
+    );
+  };
+
   const commit = () => {
+    stamp();
     persist();
     notify();
   };
@@ -159,8 +203,52 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
       return saveFailed;
     },
 
-    async getWorld() {
-      return deriveWorld(opts, memories);
+    async getWorld(terrariumId) {
+      const tank = terrariumId ? tanks.find((t) => t.id === terrariumId) : openTank();
+      if (!tank) throw new NotFoundError("Terrarium", terrariumId ?? "");
+      return deriveWorld(
+        opts,
+        memories.filter((m) => tankOf(m).id === tank.id),
+        withCount(tank),
+      );
+    },
+
+    async listTerrariums() {
+      const open = tanks.filter((t) => !t.closedAt);
+      const closed = tanks
+        .filter((t) => t.closedAt)
+        .sort((a, b) => (a.closedAt! < b.closedAt! ? 1 : -1));
+      return [...open, ...closed].map(withCount);
+    },
+
+    async closeTerrarium(name) {
+      const label = validateTankName(name);
+      stamp();
+      const current = openTank();
+      const closed: StoredTerrarium = {
+        ...current,
+        name: label,
+        closedAt: new Date().toISOString(),
+      };
+      // The new tank starts with the same two shrimp colours, which you can change.
+      tanks = [
+        { ...freshTank(), shrimp: clone(current.shrimp) },
+        ...tanks.filter((t) => t !== current),
+        closed,
+      ];
+      memories = memories.map((m) => (m.terrariumId ? m : { ...m, terrariumId: current.id }));
+      commit();
+      return withCount(closed);
+    },
+
+    async setShrimpColor(terrariumId, color) {
+      const next = validateShrimpColor(color) as ShrimpColor;
+      const tank = tanks.find((t) => t.id === terrariumId);
+      if (!tank) throw new NotFoundError("Terrarium", terrariumId);
+      if (tank.closedAt) throw new ValidationError({ color: "That terrarium is closed" });
+      tank.shrimp = { ...tank.shrimp, mine: next };
+      commit();
+      return withCount(tank);
     },
 
     async getSectionSummaries() {
@@ -236,7 +324,12 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
 
     async createMemory(input) {
       const value = validateMemoryInput({ ...emptyMemoryInput(), ...input }, references());
-      const created: Memory = { ...value, id: newId("mem"), createdAt: new Date().toISOString() };
+      const created: Memory = {
+        ...value,
+        id: newId("mem"),
+        createdAt: new Date().toISOString(),
+        terrariumId: openTank().id,
+      };
       memories = [created, ...memories];
       commit();
       return clone(created);
@@ -321,6 +414,10 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
           albums = parsed.albums;
           changed = true;
         }
+        if (isTankList(parsed.terrariums)) {
+          tanks = parsed.terrariums as StoredTerrarium[];
+          changed = true;
+        }
         if (changed) notify();
       } catch {
         // Corrupt or unavailable storage: keep what we have.
@@ -331,6 +428,8 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
       adventures = clone(opts.adventures);
       memories = clone(opts.memories);
       albums = clone(opts.albums);
+      tanks = clone(opts.terrariums ?? []);
+      if (!tanks.some((t) => !t.closedAt)) tanks = [freshTank(tanks.length === 0), ...tanks];
       saveFailed = false;
       try {
         opts.storage?.removeItem(key);

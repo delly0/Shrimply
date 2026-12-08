@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
 import { clampPlacement, layerForDepth } from "@/lib/data/world";
 import type { Decoration, Placement, Season, World } from "@/lib/data/types";
 import { btnGhost } from "@/components/ui/styles";
-import { Shrimp, type ShrimpMood } from "./Shrimp";
+import { Swimmer } from "./Swimmer";
 import { DecorationShape, keepsakeSpot } from "./decor";
 
 const SEASON_TINT: Record<Season, string> = {
@@ -37,8 +36,6 @@ const LEAVES = [
   { x: 80, delay: 11 },
 ];
 
-type Target = { x: number; y: number; duration: number; hiding: boolean };
-
 /** The depth an automatically placed item starts from when someone first moves it. */
 const startDepth = (d: Decoration) =>
   d.y ?? (d.layer === "back" ? 15 : d.layer === "front" ? 85 : 50);
@@ -50,7 +47,6 @@ interface Props {
 }
 
 export function Terrarium({ world: given, onMove }: Props) {
-  const reduced = useReducedMotion();
   const [arranging, setArranging] = useState(false);
   // While a keepsake is being dragged (or its save is in flight) it shows where it was dropped.
   const [held, setHeld] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -88,44 +84,8 @@ export function Terrarium({ world: given, onMove }: Props) {
     const spot = clampPlacement({ x: d.x + dx, y: startDepth(d) + dy });
     void save(d.memoryId!, spot);
   };
-  const [target, setTarget] = useState<Target>({ x: 34, y: 38, duration: 0, hiding: false });
-  const [facing, setFacing] = useState<"left" | "right">("right");
-  const [greeting, setGreeting] = useState(false);
-  const posRef = useRef({ x: 34, y: 38 });
 
-  // Front-layer items are where the shrimp likes to tuck itself away.
   const hideSpots = world.decorations.filter((d) => d.layer === "front");
-  const hideKey = hideSpots.map((d) => d.id).join(",");
-
-  useEffect(() => {
-    if (reduced) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const step = () => {
-      const hide = hideSpots.length > 0 && Math.random() < 0.28;
-      const spot = hideSpots[Math.floor(Math.random() * hideSpots.length)];
-      const next = hide
-        ? { x: spot.x - 6, y: 66 }
-        : { x: 6 + Math.random() * 74, y: 18 + Math.random() * 42 };
-      const dist = Math.hypot(next.x - posRef.current.x, (next.y - posRef.current.y) * 1.4);
-      const duration = 3.5 + dist / 7;
-      setFacing(next.x >= posRef.current.x ? "right" : "left");
-      posRef.current = next;
-      setTarget({ ...next, duration, hiding: hide });
-      timer = setTimeout(step, duration * 1000 + (hide ? 5000 : 700 + Math.random() * 1800));
-    };
-    timer = setTimeout(step, 1200);
-    return () => clearTimeout(timer);
-    // hideSpots derives from world; re-running on every render would restart the loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced, hideKey]);
-
-  useEffect(() => {
-    if (!greeting) return;
-    const t = setTimeout(() => setGreeting(false), 1800);
-    return () => clearTimeout(t);
-  }, [greeting]);
-
-  const mood: ShrimpMood = greeting ? "happy" : target.hiding ? "sleepy" : "idle";
   // Items the pair placed toward the front are drawn over the substrate; the starting
   // front items stay planted behind its lip.
   const planted = world.decorations.filter((d) => d.layer === "front" && d.y === undefined);
@@ -217,42 +177,22 @@ export function Terrarium({ world: given, onMove }: Props) {
             ))}
         </div>
 
-        {/* the little shrimp */}
-        <motion.div
-          className="absolute w-[13%]"
-          style={{ left: `${target.x}%`, top: `${target.y}%` }}
-          animate={{ left: `${target.x}%`, top: `${target.y}%`, scale: target.hiding ? 0.85 : 1 }}
-          transition={{ duration: target.duration, ease: "easeInOut" }}
-        >
-          <motion.div
-            animate={reduced ? undefined : { y: [0, -5, 0] }}
-            transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut" }}
-            className="relative"
-          >
-            <button
-              type="button"
-              onClick={() => setGreeting(true)}
-              aria-label="Say hello to the little shrimp"
-              className="block w-full cursor-pointer rounded-full"
-              data-testid="shrimp"
-              data-mood={mood}
-            >
-              <Shrimp
-                mood={mood}
-                facing={facing}
-                className="w-full drop-shadow-[0_6px_6px_rgba(52,76,60,0.25)]"
-              />
-            </button>
-            {greeting && (
-              <span
-                role="status"
-                className="font-hand text-forest absolute -top-7 left-1/2 -translate-x-1/2 text-xl whitespace-nowrap"
-              >
-                hello!
-              </span>
-            )}
-          </motion.div>
-        </motion.div>
+        {/* the two shrimp: yours and your partner's */}
+        <Swimmer
+          color={world.terrarium.shrimp.mine}
+          hideSpots={hideSpots}
+          start={{ x: 34, y: 38 }}
+          testId="shrimp"
+          label="Say hello to your shrimp"
+        />
+        <Swimmer
+          color={world.terrarium.shrimp.partner}
+          hideSpots={hideSpots}
+          start={{ x: 58, y: 30 }}
+          testId="shrimp-partner"
+          label="Say hello to your partner's shrimp"
+          offset={2200}
+        />
 
         {/* front scenery + glass */}
         <svg

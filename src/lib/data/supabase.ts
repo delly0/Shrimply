@@ -18,14 +18,17 @@ import {
   toAdventure,
   toAlbum,
   toMemory,
+  toTerrarium,
   type AdventureRow,
   type AlbumRow,
   type MemoryRow,
+  type TerrariumRow,
 } from "./supabase-map";
-import type { Memory } from "./types";
+import type { Memory, ShrimpColor } from "./types";
+import { validateShrimpColor, validateTankName } from "./terrariums";
 
 const BUCKET = "photos";
-const TABLES = ["adventures", "albums", "memories", "world_members"] as const;
+const TABLES = ["adventures", "albums", "memories", "world_members", "terrariums"] as const;
 const PLACEHOLDER_PHOTO = "data:image/jpeg;base64,";
 
 type Result<T> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
@@ -86,6 +89,30 @@ export function createSupabaseRepository(
     );
     return rows.map((r) => toMemory(r, placeholder));
   }
+
+  /** Every tank, making the first one if this world has none yet. */
+  async function tankRows(): Promise<TerrariumRow[]> {
+    const read = () =>
+      must<TerrariumRow[]>(
+        client.from("terrariums").select("*").eq("world_id", worldId).order("started_at"),
+      );
+    let rows = await read();
+    if (!rows.some((r) => !r.closed_at)) {
+      await must(client.rpc("current_terrarium", { w: worldId }));
+      rows = await read();
+    }
+    return rows;
+  }
+
+  const countsByTank = (rows: MemoryRow[], tanks: TerrariumRow[]) => {
+    const open = tanks.find((t) => !t.closed_at)?.id;
+    const counts = new Map<string, number>();
+    for (const r of rows) {
+      const id = r.terrarium_id ?? open;
+      if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  };
 
   async function adventureById(id: string) {
     const rows = await must<AdventureRow[]>(
@@ -151,8 +178,58 @@ export function createSupabaseRepository(
   const repo: ShrimplyRepository = {
     mode: "live",
 
-    async getWorld() {
-      return deriveWorld(WORLD_BASE, await loadMemoriesWithoutPhotos());
+    async getWorld(terrariumId) {
+      const tanks = await tankRows();
+      const tank = terrariumId
+        ? tanks.find((t) => t.id === terrariumId)
+        : tanks.find((t) => !t.closed_at);
+      if (!tank) throw new NotFoundError("Terrarium", terrariumId ?? "");
+      const open = tanks.find((t) => !t.closed_at)?.id;
+      const memories = (await loadMemoriesWithoutPhotos()).filter(
+        (m) => (m.terrariumId ?? open) === tank.id,
+      );
+      return deriveWorld(WORLD_BASE, memories, toTerrarium(tank, userId, memories.length));
+    },
+
+    async listTerrariums() {
+      const [tanks, rows] = await Promise.all([tankRows(), memoryRows()]);
+      const counts = countsByTank(rows, tanks);
+      const open = tanks.filter((t) => !t.closed_at);
+      const closed = tanks
+        .filter((t) => t.closed_at)
+        .sort((a, b) => (a.closed_at! < b.closed_at! ? 1 : -1));
+      return [...open, ...closed].map((t) => toTerrarium(t, userId, counts.get(t.id) ?? 0));
+    },
+
+    async closeTerrarium(name) {
+      const label = validateTankName(name);
+      await tankRows(); // makes sure there's an open tank to close
+      const closedId = await must<string>(
+        client.rpc("close_terrarium", { w: worldId, tank_name: label }),
+      );
+      notify();
+      const [tanks, rows] = await Promise.all([tankRows(), memoryRows()]);
+      const tank = tanks.find((t) => t.id === closedId)!;
+      return toTerrarium(tank, userId, countsByTank(rows, tanks).get(closedId) ?? 0);
+    },
+
+    async setShrimpColor(terrariumId, color) {
+      const next: ShrimpColor = validateShrimpColor(color);
+      if (!userId) throw new Error("Sign in to choose your shrimp's colour.");
+      const tank = (await tankRows()).find((t) => t.id === terrariumId);
+      if (!tank) throw new NotFoundError("Terrarium", terrariumId);
+      if (tank.closed_at) throw new ValidationError({ color: "That terrarium is closed" });
+      const [saved] = await must<TerrariumRow[]>(
+        client
+          .from("terrariums")
+          .update({ shrimp_colors: { ...(tank.shrimp_colors ?? {}), [userId]: next } })
+          .eq("world_id", worldId)
+          .eq("id", terrariumId)
+          .select(),
+      );
+      notify();
+      const rows = await memoryRows();
+      return toTerrarium(saved, userId, countsByTank(rows, [saved]).get(saved.id) ?? 0);
     },
 
     async getSectionSummaries() {

@@ -195,6 +195,67 @@ describe("arranging the terrarium", () => {
   });
 });
 
+describe("terrarium shelves", () => {
+  it("makes the first tank on demand and puts memories in it", async () => {
+    const m = await repo.createMemory(memory());
+    const tanks = await repo.listTerrariums();
+    expect(tanks).toHaveLength(1);
+    expect(tanks[0]).toMatchObject({ closedAt: null, memoryCount: 1, shrimp: { mine: "coral" } });
+    expect(
+      (await repo.getWorld()).decorations.filter((d) => d.memoryId).map((d) => d.memoryId),
+    ).toEqual([m.id]);
+  });
+
+  it("closes a tank, starts another, and scopes each world to its tank", async () => {
+    const before = await repo.createMemory(memory({ title: "Before" }));
+    const closed = await repo.closeTerrarium(" Summer ");
+    expect(closed).toMatchObject({ name: "Summer", memoryCount: 1 });
+    expect(closed.closedAt).not.toBeNull();
+    const after = await repo.createMemory(memory({ title: "After" }));
+
+    const [open, shelved] = await repo.listTerrariums();
+    expect(open).toMatchObject({ closedAt: null, memoryCount: 1 });
+    expect(shelved.id).toBe(closed.id);
+    expect(
+      (await repo.getWorld()).decorations.filter((d) => d.memoryId).map((d) => d.memoryId),
+    ).toEqual([after.id]);
+    expect(
+      (await repo.getWorld(closed.id)).decorations.filter((d) => d.memoryId).map((d) => d.memoryId),
+    ).toEqual([before.id]);
+    await expect(repo.getWorld("00000000-0000-0000-0000-000000000000")).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it("keeps each person's shrimp colour apart", async () => {
+    const other = createSupabaseRepository(fake.client, WORLD, "u2");
+    const tank = (await repo.listTerrariums())[0];
+    await repo.setShrimpColor(tank.id, "sky");
+    await other.setShrimpColor(tank.id, "rose");
+    expect((await repo.listTerrariums())[0].shrimp).toEqual({ mine: "sky", partner: "rose" });
+    expect((await other.listTerrariums())[0].shrimp).toEqual({ mine: "rose", partner: "sky" });
+  });
+
+  it("rejects a bad colour, a closed tank and a long name", async () => {
+    const tank = (await repo.listTerrariums())[0];
+    await expect(repo.setShrimpColor(tank.id, "plaid" as never)).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    await expect(repo.closeTerrarium("x".repeat(41))).rejects.toBeInstanceOf(ValidationError);
+    await repo.closeTerrarium();
+    await expect(repo.setShrimpColor(tank.id, "rose")).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("tells listeners about changes", async () => {
+    const heard = vi.fn();
+    repo.subscribe(heard);
+    const tank = (await repo.listTerrariums())[0];
+    await repo.setShrimpColor(tank.id, "mint");
+    await repo.closeTerrarium();
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("members and who kept what", () => {
   const people = () =>
     fake.tables.world_members.push(

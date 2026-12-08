@@ -116,3 +116,31 @@ test("arranging the terrarium: drag and keys move a keepsake, and it stays put",
     .poll(async () => Math.abs((await shape().boundingBox())!.x - before!.x))
     .toBeLessThan(3);
 });
+
+test("two shrimp, colour choice, closing a terrarium and visiting it on the shelf", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByTestId("shrimp")).toHaveAttribute("data-color", "coral");
+  await expect(page.getByTestId("shrimp-partner")).toBeVisible();
+
+  await page.getByRole("radio", { name: "Lilac" }).click();
+  await expect(page.getByTestId("shrimp")).toHaveAttribute("data-color", "lilac");
+  await page.reload();
+  await expect(page.getByTestId("shrimp")).toHaveAttribute("data-color", "lilac");
+
+  await page.getByRole("button", { name: "Close this terrarium" }).click();
+  await page.getByLabel(/A name for it/).fill("Winter 2026");
+  await page.getByRole("button", { name: "Close it" }).click();
+  await expect(page.getByText("0 keepsakes")).toBeVisible();
+  await expect(page.getByTestId("shrimp")).toHaveAttribute("data-color", "lilac");
+
+  await page.getByRole("link", { name: "Our shelf" }).click();
+  await expect(page.getByRole("heading", { name: "Our shelf" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Winter 2026" })).toBeVisible();
+  await page.getByRole("button", { name: "Look inside" }).click();
+  await expect(page.getByRole("heading", { name: "Winter 2026", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("keepsake")).toHaveCount(8);
+  await page.getByRole("link", { name: "Back to the shelf" }).click();
+  await expect(page.getByRole("heading", { name: "Our shelf" })).toBeVisible();
+});

@@ -25,7 +25,9 @@ const DEFAULTS: Record<string, () => Row> = {
     photo_paths: [],
     art: null,
     keepsake: null,
+    terrarium_id: null,
   }),
+  terrariums: () => ({ name: null, shrimp_colors: {}, closed_at: null }),
 };
 
 /** A tiny in-memory stand-in for the parts of supabase-js the repository uses. */
@@ -35,11 +37,29 @@ export function createFakeSupabase() {
     albums: [],
     memories: [],
     world_members: [],
+    terrariums: [],
   };
   const files = new Map<string, Blob>();
   const handlers: (() => void)[] = [];
   let tick = 0;
   const failUploads = { on: false };
+
+  const openTank = (world: unknown): string => {
+    let tank = tables.terrariums.find((t) => t.world_id === world && !t.closed_at);
+    if (!tank) {
+      tick += 1;
+      tank = {
+        id: crypto.randomUUID(),
+        world_id: world,
+        name: null,
+        shrimp_colors: {},
+        started_at: new Date(Date.UTC(2026, 11, 1, 0, 0, tick)).toISOString(),
+        closed_at: null,
+      };
+      tables.terrariums.push(tank);
+    }
+    return tank.id as string;
+  };
 
   class Query implements PromiseLike<Result> {
     private op: "select" | "insert" | "update" | "delete" = "select";
@@ -84,10 +104,14 @@ export function createFakeSupabase() {
         tick += 1;
         const row: Row = {
           id: crypto.randomUUID(),
+          started_at: new Date(Date.UTC(2026, 11, 1, 0, 0, tick)).toISOString(),
           created_at: new Date(Date.UTC(2026, 11, 7, 0, 0, tick)).toISOString(),
           ...DEFAULTS[this.table](),
           ...structuredClone(this.payload),
         };
+        // Like the database trigger: a new memory goes into the open tank.
+        if (this.table === "memories" && !row.terrarium_id)
+          row.terrarium_id = openTank(row.world_id);
         rows.push(row);
         return { data: [structuredClone(row)], error: null };
       }
@@ -121,6 +145,29 @@ export function createFakeSupabase() {
 
   const client = {
     from: (table: string) => new Query(table),
+    rpc: async (name: string, args: Record<string, unknown>): Promise<Result> => {
+      if (name === "current_terrarium") return { data: openTank(args.w), error: null };
+      if (name === "close_terrarium") {
+        const id = openTank(args.w);
+        const tank = tables.terrariums.find((t) => t.id === id)!;
+        tank.closed_at = new Date(Date.UTC(2026, 11, 8, 0, 0, (tick += 1))).toISOString();
+        tank.name =
+          typeof args.tank_name === "string" && args.tank_name.trim()
+            ? args.tank_name.trim()
+            : null;
+        tick += 1;
+        tables.terrariums.push({
+          id: crypto.randomUUID(),
+          world_id: args.w,
+          name: null,
+          shrimp_colors: structuredClone(tank.shrimp_colors),
+          started_at: new Date(Date.UTC(2026, 11, 8, 0, 0, tick)).toISOString(),
+          closed_at: null,
+        });
+        return { data: id, error: null };
+      }
+      return { data: null, error: { message: `unknown rpc ${name}` } };
+    },
     storage: {
       from: () => ({
         upload: async (path: string, blob: Blob) => {

@@ -8,6 +8,7 @@ import { SECTIONS } from "@/lib/sections";
 import { formatDay } from "@/lib/format";
 import { AccountCard } from "@/components/auth/AccountCard";
 import { Terrarium } from "@/components/world/Terrarium";
+import { TankCard } from "@/components/world/TankCard";
 import { KeepsakesCard } from "@/components/world/KeepsakesCard";
 import { Glass } from "@/components/ui/Glass";
 import { SectionIcon } from "@/components/ui/SectionIcon";
@@ -63,7 +64,10 @@ export function HomeView({ initialWorld, initialSummaries, initialActivity }: Pr
       <Terrarium world={world} onMove={move} />
 
       <div className="grid gap-5 md:grid-cols-[1fr_1.4fr]">
-        <KeepsakesCard progress={world.progress} />
+        <div className="flex flex-col gap-5">
+          <KeepsakesCard progress={world.progress} />
+          <TankCard tank={world.terrarium} />
+        </div>
         <Glass as="section">
           <h2 className="mb-3 text-lg">Lately, in the world</h2>
           {activity.length === 0 && (

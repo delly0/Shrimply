@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getRepository, NotFoundError, ValidationError } from "@/lib/data";
 import { createLocalRepository } from "@/lib/data/local";
 import { emptyAdventureInput } from "@/lib/data/adventures";
+import { terrariumLabel } from "@/lib/data/terrariums";
 import { emptyMemoryInput } from "@/lib/data/memories";
 import type { StorageLike } from "@/lib/data/memory";
 import { createFixtureRepository } from "./fixtures";
@@ -349,5 +350,126 @@ describe("keepsakes in the terrarium", () => {
       withPhotos: 1,
       withoutPhotos: 8,
     });
+  });
+});
+
+describe("terrarium shelves", () => {
+  const memory = (title: string) => ({ ...emptyMemoryInput("2026-12-06"), title });
+
+  it("starts with one open tank, two coral shrimp, and nothing in it", async () => {
+    const repo = createLocalRepository();
+    const tanks = await repo.listTerrariums();
+    expect(tanks).toHaveLength(1);
+    expect(tanks[0]).toMatchObject({
+      name: null,
+      closedAt: null,
+      memoryCount: 0,
+      shrimp: { mine: "coral", partner: "coral" },
+    });
+    expect((await repo.getWorld()).terrarium.id).toBe(tanks[0].id);
+  });
+
+  it("gives the first tank a stable id and stamps its start when something first happens", async () => {
+    const repo = createLocalRepository();
+    const [before] = await repo.listTerrariums();
+    expect(before.id).toBe("tank_first");
+    expect(terrariumLabel(before)).toBe("Our first terrarium");
+    await repo.createMemory(memory("Hello"));
+    const [after] = await repo.listTerrariums();
+    expect(after.id).toBe("tank_first");
+    expect(after.startedAt).not.toBe(before.startedAt);
+    expect(terrariumLabel(after)).toMatch(/^Since /);
+  });
+
+  it("closes a tank as it is and starts a fresh one, keeping the shrimp colours", async () => {
+    const repo = createLocalRepository();
+    const first = (await repo.listTerrariums())[0];
+    const a = await repo.createMemory(memory("Before"));
+    await repo.setShrimpColor(first.id, "sky");
+
+    const closed = await repo.closeTerrarium("  Winter  ");
+    expect(closed).toMatchObject({ id: first.id, name: "Winter", memoryCount: 1 });
+    expect(closed.closedAt).not.toBeNull();
+
+    const [open, shelved] = await repo.listTerrariums();
+    expect(open.id).not.toBe(first.id);
+    expect(open).toMatchObject({ closedAt: null, memoryCount: 0, shrimp: { mine: "sky" } });
+    expect(shelved.id).toBe(first.id);
+
+    const b = await repo.createMemory(memory("After"));
+    expect(
+      (await repo.getWorld()).decorations.filter((d) => d.memoryId).map((d) => d.memoryId),
+    ).toEqual([b.id]);
+    const old = await repo.getWorld(first.id);
+    expect(old.decorations.filter((d) => d.memoryId).map((d) => d.memoryId)).toEqual([a.id]);
+    expect(old.progress.memories).toBe(1);
+    // the scrapbook still has everything
+    expect(await repo.listMemories()).toHaveLength(2);
+  });
+
+  it("lets a quiet stretch stay open, and closing an empty tank is fine", async () => {
+    const repo = createLocalRepository();
+    const closed = await repo.closeTerrarium();
+    expect(closed).toMatchObject({ name: null, memoryCount: 0 });
+    expect(await repo.listTerrariums()).toHaveLength(2);
+  });
+
+  it("only changes your own shrimp, and only while the tank is open", async () => {
+    const repo = createLocalRepository();
+    const first = (await repo.listTerrariums())[0];
+    const changed = await repo.setShrimpColor(first.id, "lilac");
+    expect(changed.shrimp).toEqual({ mine: "lilac", partner: "coral" });
+    await expect(repo.setShrimpColor(first.id, "plaid" as never)).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    await repo.closeTerrarium();
+    await expect(repo.setShrimpColor(first.id, "rose")).rejects.toBeInstanceOf(ValidationError);
+    await expect(repo.setShrimpColor("nope", "rose")).rejects.toBeInstanceOf(NotFoundError);
+    await expect(repo.getWorld("nope")).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("checks the name length", async () => {
+    await expect(createLocalRepository().closeTerrarium("x".repeat(41))).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+  });
+
+  it("keeps a placement with its memory when the tank moves to the shelf", async () => {
+    const repo = createLocalRepository();
+    const m = await repo.createMemory(memory("Placed"));
+    await repo.moveKeepsake(m.id, { x: 20, y: 80 });
+    const closed = await repo.closeTerrarium();
+    expect((await repo.getWorld(closed.id)).decorations.find((d) => d.memoryId)).toMatchObject({
+      x: 20,
+      y: 80,
+    });
+  });
+
+  it("survives a reload and clears with everything else", async () => {
+    const storage = fakeStorage();
+    const repo = createLocalRepository(storage);
+    await repo.createMemory(memory("One"));
+    const closed = await repo.closeTerrarium("Kept");
+    const again = createLocalRepository(storage);
+    again.reloadFromStorage();
+    const tanks = await again.listTerrariums();
+    expect(tanks.map((t) => t.name)).toEqual([null, "Kept"]);
+    expect((await again.getWorld(closed.id)).progress.memories).toBe(1);
+    again.clearAll();
+    expect(await again.listTerrariums()).toHaveLength(1);
+  });
+
+  it("puts memories saved before tanks existed into the open one", async () => {
+    const storage = fakeStorage();
+    const old = createLocalRepository(storage);
+    await old.createMemory(memory("Old"));
+    const saved = JSON.parse(storage.getItem("shrimply:local:v1")!);
+    delete saved.terrariums;
+    saved.memories = saved.memories.map((m: object) => ({ ...m, terrariumId: undefined }));
+    storage.setItem("shrimply:local:v1", JSON.stringify(saved));
+    const repo = createLocalRepository(storage);
+    repo.reloadFromStorage();
+    const [open] = await repo.listTerrariums();
+    expect(open.memoryCount).toBe(1);
   });
 });

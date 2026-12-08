@@ -43,7 +43,23 @@ export interface WorldProgress {
   withoutPhotos: number;
 }
 
+export type ShrimpColor = "coral" | "amber" | "rose" | "sky" | "mint" | "lilac" | "slate";
+
+/** One tank in the shelf: open while you fill it, closed when you decide it's full. */
+export interface Terrarium {
+  id: string;
+  /** Optional name you gave it when closing; otherwise it is shown by its dates. */
+  name: string | null;
+  startedAt: string;
+  closedAt: string | null;
+  /** Each of your shrimp. "mine" is the signed-in person's. */
+  shrimp: { mine: ShrimpColor; partner: ShrimpColor };
+  memoryCount: number;
+}
+
 export interface World {
+  /** Which tank this is. */
+  terrarium: Terrarium;
   name: string;
   tagline: string;
   season: Season;
@@ -130,6 +146,8 @@ export interface Memory extends MemoryInput {
   createdAt: string;
   /** Where its keepsake sits in the terrarium. Null means the app places it. */
   placement?: Placement | null;
+  /** The tank it lives in. Set when it's kept. */
+  terrariumId?: string | null;
   /** Who kept it (a member's user id). Unknown for memories kept on-device. */
   createdBy?: string | null;
 }

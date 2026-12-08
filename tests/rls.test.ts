@@ -60,7 +60,12 @@ const createWorld = async (user: string) =>
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(PRELUDE);
-  for (const file of ["0001_init.sql", "0002_display_names.sql", "0003_keepsake_placement.sql"]) {
+  for (const file of [
+    "0001_init.sql",
+    "0002_display_names.sql",
+    "0003_keepsake_placement.sql",
+    "0004_terrariums.sql",
+  ]) {
     await db.exec(readFileSync(join(__dirname, "../supabase/migrations", file), "utf8"));
   }
   for (const id of [ALICE, BEN, CARA])
@@ -328,5 +333,164 @@ describe("display names", () => {
     await db.exec(
       readFileSync(join(__dirname, "../supabase/migrations/0003_keepsake_placement.sql"), "utf8"),
     );
+    await db.exec(
+      readFileSync(join(__dirname, "../supabase/migrations/0004_terrariums.sql"), "utf8"),
+    );
+  });
+});
+
+describe("terrariums", () => {
+  let world: string;
+  let other: string;
+  const tanks = (user: string, w: string) =>
+    as<{ id: string; name: string | null; closed_at: string | null; shrimp_colors: object }>(
+      user,
+      "select * from terrariums where world_id = $1 order by started_at, id",
+      [w],
+    );
+
+  beforeAll(async () => {
+    world = (
+      await db.query<{ world_id: string }>(
+        "select world_id from world_members where user_id = $1",
+        [ALICE],
+      )
+    ).rows[0].world_id;
+    const cara = await db.query<{ world_id: string }>(
+      "select world_id from world_members where user_id = $1",
+      [CARA],
+    );
+    other = cara.rows[0]?.world_id ?? (await createWorld(CARA));
+  });
+
+  it("gives a world one open tank, made on first ask and then reused", async () => {
+    const first = (
+      await as<{ current_terrarium: string }>(ALICE, "select current_terrarium($1)", [world])
+    )[0].current_terrarium;
+    const again = (
+      await as<{ current_terrarium: string }>(BEN, "select current_terrarium($1)", [world])
+    )[0].current_terrarium;
+    expect(first).toBe(again);
+    expect((await tanks(ALICE, world)).filter((t) => !t.closed_at)).toHaveLength(1);
+  });
+
+  it("puts every memory into the open tank", async () => {
+    const rows = await db.query<{ terrarium_id: string | null }>(
+      "select terrarium_id from memories where world_id = $1",
+      [world],
+    );
+    expect(rows.rows.length).toBeGreaterThan(0);
+    expect(new Set(rows.rows.map((r) => r.terrarium_id)).size).toBe(1);
+    expect(rows.rows[0].terrarium_id).not.toBeNull();
+  });
+
+  it("keeps tanks private to their world", async () => {
+    expect(await as(null, "select * from terrariums")).toHaveLength(0);
+    const theirs = await tanks(CARA, world);
+    expect(theirs).toHaveLength(0);
+    expect(
+      await as<{ current_terrarium: string | null }>(CARA, "select current_terrarium($1)", [world]),
+    ).toEqual([{ current_terrarium: null }]);
+  });
+
+  it("lets a member choose their shrimp colour, and nothing else about the tank", async () => {
+    const [open] = (await tanks(ALICE, world)).filter((t) => !t.closed_at);
+    await as(
+      ALICE,
+      "update terrariums set shrimp_colors = jsonb_build_object($1::text, 'sky') where id = $2",
+      [ALICE, open.id],
+    );
+    expect((await tanks(BEN, world))[0].shrimp_colors).toMatchObject({ [ALICE]: "sky" });
+    await expect(
+      as(ALICE, "update terrariums set closed_at = now() where id = $1", [open.id]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      as(ALICE, "update terrariums set name = 'sneaky' where id = $1", [open.id]),
+    ).rejects.toThrow(/permission denied/);
+    await as(CARA, "update terrariums set shrimp_colors = '{}' where id = $1", [open.id]);
+    expect((await tanks(ALICE, world))[0].shrimp_colors).toMatchObject({ [ALICE]: "sky" });
+    await expect(
+      as(ALICE, "insert into terrariums (world_id) values ($1)", [world]),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("won't put a memory in another world's tank", async () => {
+    const [theirs] = await tanks(CARA, other);
+    await expect(
+      as(
+        ALICE,
+        "insert into memories (world_id, title, date, terrarium_id) values ($1, 'x', '2026-12-01', $2)",
+        [world, theirs.id],
+      ),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("closes a tank with a name, starts a fresh one with the same colours, and keeps memories where they were", async () => {
+    const [before] = (await tanks(ALICE, world)).filter((t) => !t.closed_at);
+    const kept = (await db.query("select id from memories where terrarium_id = $1", [before.id]))
+      .rows.length;
+    await expect(as(CARA, "select close_terrarium($1, 'mine now')", [world])).rejects.toThrow(
+      /Not your world/,
+    );
+    const closedId = (
+      await as<{ close_terrarium: string }>(BEN, "select close_terrarium($1, '  Summer  ')", [
+        world,
+      ])
+    )[0].close_terrarium;
+    expect(closedId).toBe(before.id);
+    const all = await tanks(ALICE, world);
+    const closed = all.find((t) => t.id === before.id)!;
+    const fresh = all.filter((t) => !t.closed_at);
+    expect(closed).toMatchObject({ name: "Summer" });
+    expect(closed.closed_at).not.toBeNull();
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0].shrimp_colors).toEqual(closed.shrimp_colors);
+    expect(
+      (await db.query("select id from memories where terrarium_id = $1", [before.id])).rows,
+    ).toHaveLength(kept);
+    // a closed tank's colours are fixed
+    await as(ALICE, "update terrariums set shrimp_colors = '{}' where id = $1", [before.id]);
+    expect(
+      (await tanks(ALICE, world)).find((t) => t.id === before.id)!.shrimp_colors,
+    ).toMatchObject({ [ALICE]: "sky" });
+    // new memories land in the fresh tank
+    await as(
+      ALICE,
+      "insert into memories (world_id, title, date) values ($1, 'After', '2026-12-09')",
+      [world],
+    );
+    const landed = await db.query<{ terrarium_id: string }>(
+      "select terrarium_id from memories where title = 'After'",
+    );
+    expect(landed.rows[0].terrarium_id).toBe(fresh[0].id);
+  });
+
+  it("allows only one open tank and checks the name length", async () => {
+    await expect(db.exec(`insert into terrariums (world_id) values ('${world}')`)).rejects.toThrow(
+      /duplicate key/,
+    );
+    await expect(
+      as(BEN, "select close_terrarium($1, $2)", [world, "x".repeat(41)]),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("moves existing memories into a first tank when the migration is added later", async () => {
+    const old = new PGlite();
+    await old.exec(PRELUDE);
+    for (const f of ["0001_init.sql", "0002_display_names.sql", "0003_keepsake_placement.sql"])
+      await old.exec(readFileSync(join(__dirname, "../supabase/migrations", f), "utf8"));
+    await old.exec(`
+      insert into auth.users (id) values ('${ALICE}');
+      insert into worlds (id, name) values ('99999999-9999-9999-9999-999999999999', 'Old');
+      insert into memories (world_id, title, date) values ('99999999-9999-9999-9999-999999999999', 'Early', '2026-11-01');
+    `);
+    const sql = readFileSync(join(__dirname, "../supabase/migrations/0004_terrariums.sql"), "utf8");
+    await old.exec(sql);
+    await old.exec(sql); // and again
+    const rows = (
+      await old.query<{ terrarium_id: string | null }>("select terrarium_id from memories")
+    ).rows;
+    expect(rows[0].terrarium_id).not.toBeNull();
+    expect((await old.query("select * from terrariums")).rows).toHaveLength(1);
   });
 });
