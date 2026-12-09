@@ -7,12 +7,21 @@ import type { Decoration, Placement, Season, World } from "@/lib/data/types";
 import { btnGhost } from "@/components/ui/styles";
 import { Swimmer } from "./Swimmer";
 import { DecorationShape, keepsakeSpot } from "./decor";
+import { useSky } from "./useSky";
+import type { DayPhase } from "@/lib/data/sky";
 
 const SEASON_TINT: Record<Season, string> = {
   spring: "rgba(183,201,177,0.18)",
   summer: "rgba(243,240,228,0.10)",
   autumn: "rgba(184,141,119,0.14)",
   winter: "rgba(141,154,142,0.20)",
+};
+
+const PHASE_TINT: Record<DayPhase, string> = {
+  dawn: "rgba(226,165,140,0.16)",
+  day: "rgba(0,0,0,0)",
+  dusk: "rgba(184,110,95,0.22)",
+  night: "rgba(28,44,66,0.46)",
 };
 
 // Fixed values, so server and client render identically (no hydration drift).
@@ -29,6 +38,20 @@ const MOTES = [
   { x: 68, y: 44, delay: 4 },
   { x: 84, y: 24, delay: 1 },
   { x: 30, y: 52, delay: 5 },
+];
+const GLOWS = [
+  { x: 16, y: 40, delay: 0 },
+  { x: 40, y: 60, delay: 1.5 },
+  { x: 62, y: 28, delay: 3 },
+  { x: 78, y: 56, delay: 0.8 },
+  { x: 90, y: 34, delay: 2.4 },
+];
+const FLAKES = [
+  { x: 10, delay: 0 },
+  { x: 28, delay: 4 },
+  { x: 47, delay: 9 },
+  { x: 66, delay: 2 },
+  { x: 85, delay: 7 },
 ];
 const LEAVES = [
   { x: 24, delay: 0 },
@@ -48,6 +71,7 @@ interface Props {
 
 export function Terrarium({ world: given, onMove }: Props) {
   const [arranging, setArranging] = useState(false);
+  const sky = useSky(given.season, given.terrarium.closedAt);
   // While a keepsake is being dragged (or its save is in flight) it shows where it was dropped.
   const [held, setHeld] = useState<{ id: string; x: number; y: number } | null>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -98,7 +122,8 @@ export function Terrarium({ world: given, onMove }: Props) {
         ref={frame}
         className="shadow-glass relative aspect-[5/3] w-full overflow-hidden rounded-[2.25rem] border border-white/50"
         data-testid="terrarium"
-        data-season={world.season}
+        data-season={sky.season}
+        data-phase={sky.phase}
         data-arranging={arranging || undefined}
       >
         {/* water + back scenery */}
@@ -167,7 +192,37 @@ export function Terrarium({ world: given, onMove }: Props) {
               style={{ left: `${m.x}%`, top: `${m.y}%`, animationDelay: `${m.delay}s` }}
             />
           ))}
-          {world.season === "autumn" &&
+          {sky.season === "spring" &&
+            LEAVES.map((l) => (
+              <span
+                key={l.x}
+                className="animate-fall bg-shrimp/70 absolute top-0 h-2 w-2 rounded-full"
+                style={{ left: `${l.x}%`, animationDelay: `${l.delay}s` }}
+              />
+            ))}
+          {sky.season === "winter" &&
+            FLAKES.map((f) => (
+              <span
+                key={f.x}
+                className="animate-fall absolute top-0 size-1.5 rounded-full bg-white/80"
+                style={{ left: `${f.x}%`, animationDelay: `${f.delay}s` }}
+              />
+            ))}
+          {sky.phase === "night" &&
+            GLOWS.map((g) => (
+              <span
+                key={`${g.x}-${g.y}`}
+                data-testid="glow"
+                className="animate-pulse-soft absolute size-1.5 rounded-full bg-[#f6e9a6]"
+                style={{
+                  left: `${g.x}%`,
+                  top: `${g.y}%`,
+                  animationDelay: `${g.delay}s`,
+                  boxShadow: "0 0 8px 3px rgba(246,233,166,0.7)",
+                }}
+              />
+            ))}
+          {sky.season === "autumn" &&
             LEAVES.map((l) => (
               <span
                 key={l.x}
@@ -212,7 +267,13 @@ export function Terrarium({ world: given, onMove }: Props) {
           {inFront.map((d) => (
             <DecorationShape key={d.id} decoration={d} />
           ))}
-          <rect width="1000" height="600" fill={SEASON_TINT[world.season]} />
+          <rect width="1000" height="600" fill={SEASON_TINT[sky.season]} />
+          <rect
+            width="1000"
+            height="600"
+            fill={PHASE_TINT[sky.phase]}
+            style={{ transition: "fill 2s" }}
+          />
           <path
             d="M70 60 C 56 160, 56 300, 70 430"
             fill="none"

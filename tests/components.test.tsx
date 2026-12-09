@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Shrimp } from "@/components/world/Shrimp";
@@ -950,5 +950,48 @@ describe("CalendarView", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("Terrarium sky", () => {
+  async function tank(now: string, closedAt: string | null = null) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(now));
+    // Pin the device's zone so the hemisphere guess doesn't depend on where tests run.
+    const real = Intl.DateTimeFormat;
+    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(((...args: unknown[]) => {
+      const f = new real(...(args as ConstructorParameters<typeof real>));
+      const ro = f.resolvedOptions.bind(f);
+      f.resolvedOptions = () => ({ ...ro(), timeZone: "Europe/London" });
+      return f;
+    }) as unknown as typeof Intl.DateTimeFormat);
+    const repo = createFixtureRepository();
+    const world = await repo.getWorld();
+    render(<Terrarium world={{ ...world, terrarium: { ...world.terrarium, closedAt } }} />);
+    return screen.getByTestId("terrarium");
+  }
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("follows this device's clock: season, and fireflies only at night", async () => {
+    const el = await tank("2026-07-15T22:30:00");
+    await waitFor(() => expect(el).toHaveAttribute("data-phase", "night"));
+    expect(el.dataset.season).toBe("summer");
+    expect(screen.getAllByTestId("glow").length).toBeGreaterThan(0);
+  });
+
+  it("is plain daylight at midday", async () => {
+    const el = await tank("2026-07-15T12:00:00");
+    await waitFor(() => expect(el).toHaveAttribute("data-season", "summer"));
+    expect(el).toHaveAttribute("data-phase", "day");
+    expect(screen.queryAllByTestId("glow")).toHaveLength(0);
+  });
+
+  it("keeps a closed terrarium as it was the day it closed, always in daylight", async () => {
+    const el = await tank("2026-07-15T23:00:00", "2026-01-10T12:00:00.000Z");
+    await waitFor(() => expect(el).toHaveAttribute("data-season", "winter"));
+    expect(el).toHaveAttribute("data-phase", "day");
   });
 });
