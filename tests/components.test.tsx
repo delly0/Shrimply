@@ -14,6 +14,8 @@ import { MemoriesView } from "@/components/memories/MemoriesView";
 import { AdventuresView } from "@/components/adventures/AdventuresView";
 import { NotesView } from "@/components/notes/NotesView";
 import { CollectionsView } from "@/components/collections/CollectionsView";
+import { CalendarView } from "@/components/calendar/CalendarView";
+import { emptyAdventureInput } from "@/lib/data/adventures";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Nav } from "@/components/Nav";
 import { emptyMemoryInput } from "@/lib/data/memories";
@@ -913,5 +915,40 @@ describe("CollectionsView", () => {
     await user.click(screen.getByRole("button", { name: "Remove the collection Songs" }));
     await user.click(screen.getByRole("button", { name: "Remove it" }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Songs" })).toBeNull());
+  });
+});
+
+describe("CalendarView", () => {
+  it("shows a month, the selected day's things, and moves between months", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T12:00:00"));
+    try {
+      const repo = createFixtureRepository();
+      const a = await repo.createAdventure({
+        ...emptyAdventureInput(),
+        title: "Lantern walk",
+        status: "planned",
+        proposedDate: "2026-12-20",
+      });
+      render(
+        <RepositoryProvider repository={repo}>
+          <ToastProvider>
+            <CalendarView />
+          </ToastProvider>
+        </RepositoryProvider>,
+      );
+      expect(await screen.findByRole("heading", { name: "December 2026" })).toBeInTheDocument();
+      expect(screen.getByText("Nothing on this day.")).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("day-2026-12-20"));
+      expect(await screen.findByRole("link", { name: /Lantern walk/ })).toHaveAttribute(
+        "href",
+        "/adventures",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+      expect(screen.getByRole("heading", { name: "January 2027" })).toBeInTheDocument();
+      expect(a.id).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

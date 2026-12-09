@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRepoQuery, useRepository } from "@/lib/data/client";
 import { isLocal } from "@/lib/data/repository";
@@ -202,9 +203,14 @@ export function AdventuresView() {
           <h1 className="text-4xl font-medium md:text-5xl">Adventures</h1>
           <p className="font-hand text-fern mt-1 text-2xl">Things to look forward to, together.</p>
         </div>
-        <button type="button" className={btnPrimary} onClick={() => openNew()}>
-          Add an adventure
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/calendar" className={btnGhost}>
+            Calendar
+          </Link>
+          <button type="button" className={btnPrimary} onClick={() => openNew()}>
+            Add an adventure
+          </button>
+        </div>
       </header>
 
       <div className="flex flex-col gap-3">

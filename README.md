@@ -42,6 +42,8 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 **Milestone 12: Collections.** Start a collection (favourite cafes, songs, walks) and add things to it, each with an optional note and who added it. Both of you can add to or remove from any collection. Names are unique per world. Run migration 0008 for shared worlds.
 
+**Milestone 13: Calendar.** A month view (Monday first) reached from the Calendar button on Adventures. Planned ideas show on their hoped-for day, finished ones and memories on the day they happened; tap a day to see and open them. It never sends or shows reminders. No SQL needed.
+
 **Milestone 8: drawings that move.** A drawing marked as a plant sways gently, an animal wanders slowly back and forth along the ground (turning at each end, and never past the glass), and an item stays put. Each one starts at a different point in its cycle. Everything holds still while you arrange, and when your device asks for reduced motion. No new SQL for this step.
 
 **Milestone 7: draw your own keepsake.** When you keep a memory you can pick a preset design or draw your own on a small pad (ten colours, three brushes, undo, clear). A drawing replaces the preset in the terrarium and stands in for the picture on the memory card when there's no photo. You mark it as an item, an animal or a plant; this decides how it moves. Drawings are validated in the app and again by the database (migration 0005).
