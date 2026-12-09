@@ -52,7 +52,7 @@ export function createLocalRepository(storage?: StorageLike): LocalRepository {
     adventures: [],
     memories: [],
     albums: [],
-    otherSummaries: [{ key: "collections", count: 0, blurb: "Coming soon" }],
+    otherSummaries: [],
     otherActivity: [],
     storage,
   });

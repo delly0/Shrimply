@@ -6,6 +6,7 @@ import {
   validateAdventureInput,
 } from "./adventures";
 import { DEFAULT_SHRIMP, UNSTARTED, validateShrimpColor, validateTankName } from "./terrariums";
+import { collectionsSummary, validateCollectionInput, validateItemInput } from "./collections";
 import { notesSummary, validateNoteInput } from "./notes";
 import { byNewest, deriveActivity, deriveSummaries, deriveWorld } from "./derive";
 import {
@@ -19,6 +20,7 @@ import type { LocalRepository } from "./repository";
 import type {
   ActivityItem,
   Album,
+  Collection,
   Decoration,
   Hotspot,
   Memory,
@@ -46,6 +48,7 @@ export interface MemoryRepositoryOptions {
   memories: Memory[];
   albums: Album[];
   notes?: Note[];
+  collections?: Collection[];
   /** Tanks already on the shelf. A fresh open one is made if there isn't any. */
   terrariums?: StoredTerrarium[];
   /** Summaries and activity for sections that aren't built yet. */
@@ -128,6 +131,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
   let memories: Memory[] = clone(opts.memories);
   let albums: Album[] = clone(opts.albums);
   let notes: Note[] = clone(opts.notes ?? []);
+  let collections: Collection[] = clone(opts.collections ?? []);
   const freshTank = (first = false): StoredTerrarium => ({
     id: first ? "tank_first" : newId("tank"),
     name: null,
@@ -155,7 +159,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
     try {
       opts.storage.setItem(
         key,
-        JSON.stringify({ adventures, memories, albums, notes, terrariums: tanks }),
+        JSON.stringify({ adventures, memories, albums, notes, collections, terrariums: tanks }),
       );
       saveFailed = false;
     } catch {
@@ -258,6 +262,55 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
       return withCount(tank);
     },
 
+    async listCollections() {
+      return clone([...collections].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)));
+    },
+
+    async createCollection(input) {
+      const value = validateCollectionInput(
+        input,
+        collections.map((c) => c.name),
+      );
+      const created: Collection = {
+        ...value,
+        id: newId("col"),
+        createdAt: new Date().toISOString(),
+        items: [],
+      };
+      collections = [created, ...collections];
+      commit();
+      return clone(created);
+    },
+
+    async deleteCollection(id) {
+      if (!collections.some((c) => c.id === id)) throw new NotFoundError("Collection", id);
+      collections = collections.filter((c) => c.id !== id);
+      commit();
+    },
+
+    async addCollectionItem(collectionId, input) {
+      const col = collections.find((c) => c.id === collectionId);
+      if (!col) throw new NotFoundError("Collection", collectionId);
+      const item = {
+        ...validateItemInput(input),
+        id: newId("item"),
+        collectionId,
+        addedBy: null,
+        createdAt: new Date().toISOString(),
+      };
+      col.items = [...col.items, item];
+      commit();
+      return clone(item);
+    },
+
+    async deleteCollectionItem(collectionId, itemId) {
+      const col = collections.find((c) => c.id === collectionId);
+      if (!col) throw new NotFoundError("Collection", collectionId);
+      if (!col.items.some((i) => i.id === itemId)) throw new NotFoundError("Item", itemId);
+      col.items = col.items.filter((i) => i.id !== itemId);
+      commit();
+    },
+
     async listNotes() {
       return clone([...notes].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)));
     },
@@ -301,7 +354,11 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
     async getSectionSummaries() {
       return deriveSummaries(adventures, memories.length, [
         notesSummary(notes.length),
-        ...opts.otherSummaries.filter((s) => s.key !== "notes"),
+        collectionsSummary(
+          collections.length,
+          collections.reduce((n, c) => n + c.items.length, 0),
+        ),
+        ...opts.otherSummaries.filter((s) => s.key !== "notes" && s.key !== "collections"),
       ]);
     },
 
@@ -465,6 +522,15 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
           changed = true;
         }
         if (
+          Array.isArray(parsed.collections) &&
+          parsed.collections.every(
+            (c) => isObject(c) && typeof c.id === "string" && Array.isArray(c.items),
+          )
+        ) {
+          collections = parsed.collections as Collection[];
+          changed = true;
+        }
+        if (
           Array.isArray(parsed.notes) &&
           parsed.notes.every(
             (n) => isObject(n) && typeof n.id === "string" && typeof n.body === "string",
@@ -488,6 +554,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
       memories = clone(opts.memories);
       albums = clone(opts.albums);
       notes = clone(opts.notes ?? []);
+      collections = clone(opts.collections ?? []);
       tanks = clone(opts.terrariums ?? []);
       if (!tanks.some((t) => !t.closedAt)) tanks = [freshTank(tanks.length === 0), ...tanks];
       saveFailed = false;

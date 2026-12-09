@@ -187,6 +187,34 @@ export interface Memory extends MemoryInput {
   createdBy?: string | null;
 }
 
+/* ---------------------------- Collections ---------------------------- */
+
+export interface CollectionInput {
+  name: string;
+  description: string;
+}
+
+export interface CollectionItemInput {
+  title: string;
+  note: string;
+}
+
+export interface CollectionItem extends CollectionItemInput {
+  id: string;
+  collectionId: string;
+  /** Display name of who added it, when known. */
+  addedBy: string | null;
+  createdAt: string;
+}
+
+/** A group of things you gather together, like favourite cafes or songs. */
+export interface Collection extends CollectionInput {
+  id: string;
+  createdAt: string;
+  /** Oldest first, in the order they were added. */
+  items: CollectionItem[];
+}
+
 /* ------------------------------ Notes ------------------------------ */
 
 export interface NoteInput {

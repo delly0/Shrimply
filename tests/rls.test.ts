@@ -66,6 +66,7 @@ beforeAll(async () => {
     "0003_keepsake_placement.sql",
     "0004_terrariums.sql",
     "0007_notes.sql",
+    "0008_collections.sql",
   ]) {
     await db.exec(readFileSync(join(__dirname, "../supabase/migrations", file), "utf8"));
   }
@@ -742,6 +743,88 @@ describe("little notes", () => {
 
   it("runs twice without trouble", async () => {
     const sql = readFileSync(join(__dirname, "../supabase/migrations/0007_notes.sql"), "utf8");
+    await db.exec(sql);
+  });
+});
+
+describe("collections", () => {
+  let world: string;
+  let carasWorld: string;
+  let colId: string;
+  beforeAll(async () => {
+    const q = async (u: string) =>
+      (
+        await db.query<{ world_id: string }>(
+          "select world_id from world_members where user_id = $1",
+          [u],
+        )
+      ).rows[0].world_id;
+    world = await q(ALICE);
+    carasWorld = await q(CARA);
+  });
+
+  it("lets both members add, see and tidy collections and items", async () => {
+    colId = (
+      await as<{ id: string }>(
+        ALICE,
+        "insert into collections (world_id, name) values ($1, 'Cafes') returning id",
+        [world],
+      )
+    )[0].id;
+    await as(
+      BEN,
+      "insert into collection_items (world_id, collection_id, title) values ($1, $2, 'Corner')",
+      [world, colId],
+    );
+    expect(
+      await as(ALICE, "select * from collection_items where collection_id = $1", [colId]),
+    ).toHaveLength(1);
+    await as(ALICE, "update collection_items set note = 'toast' where collection_id = $1", [colId]);
+    expect(
+      (
+        await as<{ note: string }>(
+          BEN,
+          "select note from collection_items where collection_id = $1",
+          [colId],
+        )
+      )[0].note,
+    ).toBe("toast");
+  });
+
+  it("keeps them private to the world and checks the limits", async () => {
+    expect(await as(CARA, "select * from collections")).toHaveLength(0);
+    expect(await as(CARA, "select * from collection_items")).toHaveLength(0);
+    await expect(
+      as(CARA, "insert into collections (world_id, name) values ($1, 'x')", [world]),
+    ).rejects.toThrow();
+    await expect(
+      as(
+        CARA,
+        "insert into collection_items (world_id, collection_id, title) values ($1, $2, 'x')",
+        [carasWorld, colId],
+      ),
+    ).rejects.toThrow();
+    await expect(
+      as(ALICE, "insert into collections (world_id, name) values ($1, '')", [world]),
+    ).rejects.toThrow();
+    await expect(
+      as(
+        ALICE,
+        "insert into collection_items (world_id, collection_id, title) values ($1, $2, $3)",
+        [world, colId, "x".repeat(81)],
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("removes items with their collection, and runs twice", async () => {
+    await as(BEN, "delete from collections where id = $1", [colId]);
+    expect(
+      await as(ALICE, "select * from collection_items where collection_id = $1", [colId]),
+    ).toHaveLength(0);
+    const sql = readFileSync(
+      join(__dirname, "../supabase/migrations/0008_collections.sql"),
+      "utf8",
+    );
     await db.exec(sql);
   });
 });

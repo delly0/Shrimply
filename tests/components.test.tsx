@@ -13,6 +13,7 @@ import { ShelfView } from "@/components/world/ShelfView";
 import { MemoriesView } from "@/components/memories/MemoriesView";
 import { AdventuresView } from "@/components/adventures/AdventuresView";
 import { NotesView } from "@/components/notes/NotesView";
+import { CollectionsView } from "@/components/collections/CollectionsView";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Nav } from "@/components/Nav";
 import { emptyMemoryInput } from "@/lib/data/memories";
@@ -861,5 +862,56 @@ describe("NotesView", () => {
       </RepositoryProvider>,
     );
     expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument();
+  });
+});
+
+describe("CollectionsView", () => {
+  function renderCollections() {
+    const repo = createFixtureRepository();
+    render(
+      <RepositoryProvider repository={repo}>
+        <ToastProvider>
+          <CollectionsView />
+        </ToastProvider>
+      </RepositoryProvider>,
+    );
+    return repo;
+  }
+
+  it("starts empty without pushing, then starts a collection and fills it", async () => {
+    const user = userEvent.setup();
+    const repo = renderCollections();
+    expect(await screen.findByText(/Nothing collected yet/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Start a collection" }));
+    await user.click(screen.getByRole("button", { name: "Start it" }));
+    expect(await screen.findByText("Give the collection a name")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("What are you collecting?"), "Favourite cafes");
+    await user.click(screen.getByRole("button", { name: "Start it" }));
+    expect(await screen.findByRole("heading", { name: "Favourite cafes" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByText("What is it?")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Add to Favourite cafes"), "Corner Bakehouse");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByText("Corner Bakehouse")).toBeInTheDocument();
+    expect((await repo.listCollections())[0].items).toHaveLength(1);
+
+    await user.click(
+      screen.getByRole("button", { name: "Remove Corner Bakehouse from Favourite cafes" }),
+    );
+    await waitFor(() => expect(screen.queryByText("Corner Bakehouse")).toBeNull());
+  });
+
+  it("asks before removing a whole collection", async () => {
+    const user = userEvent.setup();
+    const repo = renderCollections();
+    await repo.createCollection({ name: "Songs", description: "" });
+    await user.click(await screen.findByRole("button", { name: "Remove the collection Songs" }));
+    await user.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(screen.getByRole("heading", { name: "Songs" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove the collection Songs" }));
+    await user.click(screen.getByRole("button", { name: "Remove it" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Songs" })).toBeNull());
   });
 });

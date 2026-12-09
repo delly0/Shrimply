@@ -48,6 +48,11 @@ Paste everything in `supabase/migrations/0007_notes.sql` and click **Run**. It's
 more than once. Both of you can read every note, only the writer can take one back, and a note
 from your partner stays folded until you open it.
 
+## 2g. Collections (eighth paste)
+
+Paste everything in `supabase/migrations/0008_collections.sql` and click **Run**. It's safe to
+run more than once. Both of you can start collections and add to or tidy any of them.
+
 ## 3. Check the sign-in settings
 
 In **Authentication**:

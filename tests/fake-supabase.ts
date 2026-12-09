@@ -32,6 +32,8 @@ const DEFAULTS: Record<string, () => Row> = {
   terrariums: () => ({ name: null, shrimp_colors: {}, closed_at: null }),
   notes: () => ({ opened_at: null }),
   world_members: () => ({}),
+  collections: () => ({ description: "" }),
+  collection_items: () => ({ note: "", added_by: null }),
 };
 
 /** A tiny in-memory stand-in for the parts of supabase-js the repository uses. */
@@ -43,6 +45,8 @@ export function createFakeSupabase() {
     world_members: [],
     terrariums: [],
     notes: [],
+    collections: [],
+    collection_items: [],
   };
   const files = new Map<string, Blob>();
   const handlers: (() => void)[] = [];
@@ -128,6 +132,10 @@ export function createFakeSupabase() {
       if (this.op === "delete") {
         const hit = new Set(this.matching());
         tables[this.table] = rows.filter((r) => !hit.has(r));
+        if (this.table === "collections")
+          tables.collection_items = tables.collection_items.filter(
+            (i) => ![...hit].some((c) => c.id === i.collection_id),
+          );
         // Same as the database: deleting an adventure or album only unlinks memories.
         const ids = [...hit].map((r) => r.id);
         const link =

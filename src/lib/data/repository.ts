@@ -3,6 +3,10 @@ import type {
   Adventure,
   AdventureInput,
   Album,
+  Collection,
+  CollectionInput,
+  CollectionItem,
+  CollectionItemInput,
   AlbumInput,
   Member,
   Note,
@@ -68,6 +72,15 @@ export interface ShrimplyRepository {
   createAlbum(input: AlbumInput): Promise<Album>;
   /** Memories in the album are kept; they just leave it. */
   deleteAlbum(id: string): Promise<void>;
+
+  /** Newest first, each with its items. */
+  listCollections(): Promise<Collection[]>;
+  /** Throws ValidationError, including for a name you already use. */
+  createCollection(input: CollectionInput): Promise<Collection>;
+  /** Removes the collection and everything in it. */
+  deleteCollection(id: string): Promise<void>;
+  addCollectionItem(collectionId: string, input: CollectionItemInput): Promise<CollectionItem>;
+  deleteCollectionItem(collectionId: string, itemId: string): Promise<void>;
 
   /** Newest first. */
   listNotes(): Promise<Note[]>;

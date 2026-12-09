@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NotFoundError, ValidationError } from "./errors";
 import { adventureToInput, emptyAdventureInput, validateAdventureInput } from "./adventures";
+import { collectionsSummary, validateCollectionInput, validateItemInput } from "./collections";
 import { notesSummary, validateNoteInput } from "./notes";
 import { byNewest, deriveActivity, deriveSummaries, deriveWorld } from "./derive";
 import { WORLD_BASE } from "./local";
@@ -18,11 +19,15 @@ import {
   extensionFor,
   toAdventure,
   toAlbum,
+  toCollection,
+  toCollectionItem,
   toMemory,
   toNote,
   toTerrarium,
   type AdventureRow,
   type AlbumRow,
+  type CollectionItemRow,
+  type CollectionRow,
   type MemoryRow,
   type NoteRow,
   type TerrariumRow,
@@ -38,6 +43,8 @@ const TABLES = [
   "world_members",
   "terrariums",
   "notes",
+  "collections",
+  "collection_items",
 ] as const;
 const PLACEHOLDER_PHOTO = "data:image/jpeg;base64,";
 
@@ -87,6 +94,11 @@ export function createSupabaseRepository(
 
   const noteRows = async () =>
     must<NoteRow[]>(client.from("notes").select("*").eq("world_id", worldId));
+
+  const collectionRows = async () =>
+    must<CollectionRow[]>(client.from("collections").select("*").eq("world_id", worldId));
+  const itemRows = async () =>
+    must<CollectionItemRow[]>(client.from("collection_items").select("*").eq("world_id", worldId));
 
   async function memberNames() {
     const rows = await must<{ user_id: string; display_name: string | null }[]>(
@@ -258,14 +270,16 @@ export function createSupabaseRepository(
     },
 
     async getSectionSummaries() {
-      const [adventures, memories, notes] = await Promise.all([
+      const [adventures, memories, notes, collections, items] = await Promise.all([
         adventureRows(),
         memoryRows(),
         noteRows(),
+        collectionRows(),
+        itemRows(),
       ]);
       return deriveSummaries(adventures.map(toAdventure), memories.length, [
         notesSummary(notes.length),
-        { key: "collections", count: 0, blurb: "Coming soon" },
+        collectionsSummary(collections.length, items.length),
       ]);
     },
 
@@ -356,6 +370,64 @@ export function createSupabaseRepository(
           name: r.display_name?.trim() || (r.user_id === userId ? "You" : "Your partner"),
         }))
         .sort((a, b) => Number(b.isMe) - Number(a.isMe));
+    },
+
+    async listCollections() {
+      const [cols, items, names] = await Promise.all([collectionRows(), itemRows(), memberNames()]);
+      return cols
+        .map((c) =>
+          toCollection(
+            c,
+            items
+              .filter((i) => i.collection_id === c.id)
+              .map((i) => toCollectionItem(i, userId, names)),
+          ),
+        )
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    },
+
+    async createCollection(input) {
+      const existing = (await collectionRows()).map((c) => c.name);
+      const value = validateCollectionInput(input, existing);
+      const [row] = await must<CollectionRow[]>(
+        client
+          .from("collections")
+          .insert({ world_id: worldId, ...value })
+          .select(),
+      );
+      notify();
+      return toCollection(row, []);
+    },
+
+    async deleteCollection(id) {
+      await must(client.from("collections").delete().eq("world_id", worldId).eq("id", id));
+      notify();
+    },
+
+    async addCollectionItem(collectionId, input) {
+      const value = validateItemInput(input);
+      if (!(await collectionRows()).some((c) => c.id === collectionId))
+        throw new NotFoundError("Collection", collectionId);
+      const [row] = await must<CollectionItemRow[]>(
+        client
+          .from("collection_items")
+          .insert({ world_id: worldId, collection_id: collectionId, added_by: userId, ...value })
+          .select(),
+      );
+      notify();
+      return toCollectionItem(row, userId, await memberNames());
+    },
+
+    async deleteCollectionItem(collectionId, itemId) {
+      await must(
+        client
+          .from("collection_items")
+          .delete()
+          .eq("world_id", worldId)
+          .eq("collection_id", collectionId)
+          .eq("id", itemId),
+      );
+      notify();
     },
 
     async listNotes() {

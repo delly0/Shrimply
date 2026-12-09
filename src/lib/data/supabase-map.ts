@@ -1,5 +1,7 @@
 import { DEFAULT_SHRIMP, isShrimpColor } from "./terrariums";
 import type {
+  Collection,
+  CollectionItem,
   Note,
   Adventure,
   Album,
@@ -167,4 +169,45 @@ export const toNote = (r: NoteRow, me: string | null, names: Map<string, string>
   mine: r.author_id === me,
   createdAt: r.created_at,
   openedAt: r.opened_at,
+});
+
+export interface CollectionRow {
+  id: string;
+  world_id: string;
+  name: string;
+  description: string;
+  created_at: string;
+}
+
+export interface CollectionItemRow {
+  id: string;
+  world_id: string;
+  collection_id: string;
+  title: string;
+  note: string;
+  added_by: string | null;
+  created_at: string;
+}
+
+export const toCollectionItem = (
+  r: CollectionItemRow,
+  me: string | null,
+  names: Map<string, string>,
+): CollectionItem => ({
+  id: r.id,
+  collectionId: r.collection_id,
+  title: r.title,
+  note: r.note,
+  addedBy: r.added_by
+    ? (names.get(r.added_by) ?? (r.added_by === me ? "You" : "Your partner"))
+    : null,
+  createdAt: r.created_at,
+});
+
+export const toCollection = (r: CollectionRow, items: CollectionItem[]): Collection => ({
+  id: r.id,
+  name: r.name,
+  description: r.description,
+  createdAt: r.created_at,
+  items: [...items].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)),
 });
