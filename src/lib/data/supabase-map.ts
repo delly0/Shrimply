@@ -1,5 +1,6 @@
 import { DEFAULT_SHRIMP, isShrimpColor } from "./terrariums";
 import type {
+  Note,
   Adventure,
   Album,
   ArtKey,
@@ -146,3 +147,24 @@ export function dataUrlToBlob(dataUrl: string): Blob {
 
 export const extensionFor = (mime: string) =>
   mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+
+export interface NoteRow {
+  id: string;
+  world_id: string;
+  author_id: string | null;
+  body: string;
+  created_at: string;
+  opened_at: string | null;
+}
+
+/** `names` maps a member's user id to the name to show; `me` is the signed-in person. */
+export const toNote = (r: NoteRow, me: string | null, names: Map<string, string>): Note => ({
+  id: r.id,
+  body: r.body,
+  authorId: r.author_id,
+  authorName:
+    (r.author_id && names.get(r.author_id)) || (r.author_id === me ? "You" : "Your partner"),
+  mine: r.author_id === me,
+  createdAt: r.created_at,
+  openedAt: r.opened_at,
+});

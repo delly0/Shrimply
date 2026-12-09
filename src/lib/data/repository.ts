@@ -5,6 +5,8 @@ import type {
   Album,
   AlbumInput,
   Member,
+  Note,
+  NoteInput,
   Memory,
   MemoryInput,
   Placement,
@@ -66,6 +68,15 @@ export interface ShrimplyRepository {
   createAlbum(input: AlbumInput): Promise<Album>;
   /** Memories in the album are kept; they just leave it. */
   deleteAlbum(id: string): Promise<void>;
+
+  /** Newest first. */
+  listNotes(): Promise<Note[]>;
+  /** Throws ValidationError for an empty or over-long note. */
+  createNote(input: NoteInput): Promise<Note>;
+  /** Opens a note from your partner. Idempotent; opening your own does nothing. */
+  openNote(id: string): Promise<Note>;
+  /** Only the person who wrote a note can take it back. */
+  deleteNote(id: string): Promise<void>;
 
   /** Called after any change (including from another tab). Returns an unsubscribe. */
   subscribe(listener: () => void): () => void;

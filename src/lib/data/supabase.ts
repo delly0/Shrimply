@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NotFoundError, ValidationError } from "./errors";
 import { adventureToInput, emptyAdventureInput, validateAdventureInput } from "./adventures";
+import { notesSummary, validateNoteInput } from "./notes";
 import { byNewest, deriveActivity, deriveSummaries, deriveWorld } from "./derive";
 import { WORLD_BASE } from "./local";
 import {
@@ -18,17 +19,26 @@ import {
   toAdventure,
   toAlbum,
   toMemory,
+  toNote,
   toTerrarium,
   type AdventureRow,
   type AlbumRow,
   type MemoryRow,
+  type NoteRow,
   type TerrariumRow,
 } from "./supabase-map";
 import type { Memory, ShrimpColor } from "./types";
 import { validateShrimpColor, validateTankName } from "./terrariums";
 
 const BUCKET = "photos";
-const TABLES = ["adventures", "albums", "memories", "world_members", "terrariums"] as const;
+const TABLES = [
+  "adventures",
+  "albums",
+  "memories",
+  "world_members",
+  "terrariums",
+  "notes",
+] as const;
 const PLACEHOLDER_PHOTO = "data:image/jpeg;base64,";
 
 type Result<T> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
@@ -74,6 +84,20 @@ export function createSupabaseRepository(
     must<MemoryRow[]>(client.from("memories").select("*").eq("world_id", worldId));
   const adventureRows = async () =>
     must<AdventureRow[]>(client.from("adventures").select("*").eq("world_id", worldId));
+
+  const noteRows = async () =>
+    must<NoteRow[]>(client.from("notes").select("*").eq("world_id", worldId));
+
+  async function memberNames() {
+    const rows = await must<{ user_id: string; display_name: string | null }[]>(
+      client.from("world_members").select("user_id, display_name").eq("world_id", worldId),
+    );
+    return new Map(
+      rows.flatMap((r) =>
+        r.display_name?.trim() ? [[r.user_id, r.display_name.trim()] as const] : [],
+      ),
+    );
+  }
 
   async function loadMemories(): Promise<Memory[]> {
     const rows = await memoryRows();
@@ -234,9 +258,13 @@ export function createSupabaseRepository(
     },
 
     async getSectionSummaries() {
-      const [adventures, memories] = await Promise.all([adventureRows(), memoryRows()]);
+      const [adventures, memories, notes] = await Promise.all([
+        adventureRows(),
+        memoryRows(),
+        noteRows(),
+      ]);
       return deriveSummaries(adventures.map(toAdventure), memories.length, [
-        { key: "notes", count: 0, blurb: "Coming soon" },
+        notesSummary(notes.length),
         { key: "collections", count: 0, blurb: "Coming soon" },
       ]);
     },
@@ -328,6 +356,40 @@ export function createSupabaseRepository(
           name: r.display_name?.trim() || (r.user_id === userId ? "You" : "Your partner"),
         }))
         .sort((a, b) => Number(b.isMe) - Number(a.isMe));
+    },
+
+    async listNotes() {
+      const [rows, names] = await Promise.all([noteRows(), memberNames()]);
+      return rows
+        .map((r) => toNote(r, userId, names))
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    },
+
+    async createNote(input) {
+      const { body } = validateNoteInput(input);
+      if (!userId) throw new Error("Sign in to leave a note.");
+      const [row] = await must<NoteRow[]>(
+        client.from("notes").insert({ world_id: worldId, author_id: userId, body }).select(),
+      );
+      notify();
+      return toNote(row, userId, await memberNames());
+    },
+
+    async openNote(id) {
+      const rows = await noteRows();
+      const row = rows.find((r) => r.id === id);
+      if (!row) throw new NotFoundError("Note", id);
+      if (row.author_id !== userId && !row.opened_at) {
+        await must(client.rpc("open_note", { note_id: id }));
+        row.opened_at = new Date().toISOString();
+        notify();
+      }
+      return toNote(row, userId, await memberNames());
+    },
+
+    async deleteNote(id) {
+      await must(client.from("notes").delete().eq("world_id", worldId).eq("id", id));
+      notify();
     },
 
     async listMemories() {

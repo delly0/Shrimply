@@ -42,6 +42,12 @@ Paste everything in `supabase/migrations/0006_idea_lists.sql` and click **Run**.
 more than once. Everything you've added so far stays as a date idea. This adds the Date ideas,
 Watch together and Places lists.
 
+## 2f. Little Notes (seventh paste)
+
+Paste everything in `supabase/migrations/0007_notes.sql` and click **Run**. It's safe to run
+more than once. Both of you can read every note, only the writer can take one back, and a note
+from your partner stays folded until you open it.
+
 ## 3. Check the sign-in settings
 
 In **Authentication**:

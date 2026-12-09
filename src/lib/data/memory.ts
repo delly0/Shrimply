@@ -6,6 +6,7 @@ import {
   validateAdventureInput,
 } from "./adventures";
 import { DEFAULT_SHRIMP, UNSTARTED, validateShrimpColor, validateTankName } from "./terrariums";
+import { notesSummary, validateNoteInput } from "./notes";
 import { byNewest, deriveActivity, deriveSummaries, deriveWorld } from "./derive";
 import {
   emptyMemoryInput,
@@ -22,6 +23,7 @@ import type {
   Hotspot,
   Memory,
   MemoryInput,
+  Note,
   Season,
   SectionSummary,
   ShrimpColor,
@@ -43,6 +45,7 @@ export interface MemoryRepositoryOptions {
   adventures: StoredAdventure[];
   memories: Memory[];
   albums: Album[];
+  notes?: Note[];
   /** Tanks already on the shelf. A fresh open one is made if there isn't any. */
   terrariums?: StoredTerrarium[];
   /** Summaries and activity for sections that aren't built yet. */
@@ -124,6 +127,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
   let adventures: StoredAdventure[] = clone(opts.adventures).map(withList);
   let memories: Memory[] = clone(opts.memories);
   let albums: Album[] = clone(opts.albums);
+  let notes: Note[] = clone(opts.notes ?? []);
   const freshTank = (first = false): StoredTerrarium => ({
     id: first ? "tank_first" : newId("tank"),
     name: null,
@@ -151,7 +155,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
     try {
       opts.storage.setItem(
         key,
-        JSON.stringify({ adventures, memories, albums, terrariums: tanks }),
+        JSON.stringify({ adventures, memories, albums, notes, terrariums: tanks }),
       );
       saveFailed = false;
     } catch {
@@ -254,8 +258,51 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
       return withCount(tank);
     },
 
+    async listNotes() {
+      return clone([...notes].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)));
+    },
+
+    async createNote(input) {
+      const { body } = validateNoteInput(input);
+      // On one device there's no partner to hide it from, so it's simply kept.
+      const created: Note = {
+        id: newId("note"),
+        body,
+        authorId: null,
+        authorName: "You",
+        mine: true,
+        createdAt: new Date().toISOString(),
+        openedAt: null,
+      };
+      notes = [created, ...notes];
+      commit();
+      return clone(created);
+    },
+
+    async openNote(id) {
+      const n = notes.find((x) => x.id === id);
+      if (!n) throw new NotFoundError("Note", id);
+      if (!n.mine && !n.openedAt) {
+        n.openedAt = new Date().toISOString();
+        commit();
+      }
+      return clone(n);
+    },
+
+    async deleteNote(id) {
+      const n = notes.find((x) => x.id === id);
+      if (!n) throw new NotFoundError("Note", id);
+      if (!n.mine)
+        throw new ValidationError({ note: "Only the person who wrote it can take it back" });
+      notes = notes.filter((x) => x.id !== id);
+      commit();
+    },
+
     async getSectionSummaries() {
-      return deriveSummaries(adventures, memories.length, opts.otherSummaries);
+      return deriveSummaries(adventures, memories.length, [
+        notesSummary(notes.length),
+        ...opts.otherSummaries.filter((s) => s.key !== "notes"),
+      ]);
     },
 
     async getRecentActivity(limit = 5) {
@@ -417,6 +464,15 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
           albums = parsed.albums;
           changed = true;
         }
+        if (
+          Array.isArray(parsed.notes) &&
+          parsed.notes.every(
+            (n) => isObject(n) && typeof n.id === "string" && typeof n.body === "string",
+          )
+        ) {
+          notes = parsed.notes as Note[];
+          changed = true;
+        }
         if (isTankList(parsed.terrariums)) {
           tanks = parsed.terrariums as StoredTerrarium[];
           changed = true;
@@ -431,6 +487,7 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
       adventures = clone(opts.adventures).map(withList);
       memories = clone(opts.memories);
       albums = clone(opts.albums);
+      notes = clone(opts.notes ?? []);
       tanks = clone(opts.terrariums ?? []);
       if (!tanks.some((t) => !t.closedAt)) tanks = [freshTank(tanks.length === 0), ...tanks];
       saveFailed = false;

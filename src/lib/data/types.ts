@@ -187,6 +187,26 @@ export interface Memory extends MemoryInput {
   createdBy?: string | null;
 }
 
+/* ------------------------------ Notes ------------------------------ */
+
+export interface NoteInput {
+  body: string;
+}
+
+/** A short message tucked away for the other person. */
+export interface Note {
+  id: string;
+  body: string;
+  authorId: string | null;
+  /** The author's display name. */
+  authorName: string;
+  /** Written by you. */
+  mine: boolean;
+  createdAt: string;
+  /** When your partner opened it. Null until they do. */
+  openedAt: string | null;
+}
+
 /** Someone in the world, with the name to show for them. */
 export interface Member {
   userId: string;

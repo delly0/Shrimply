@@ -2,7 +2,7 @@ import { createMemoryRepository, type StorageLike } from "@/lib/data/memory";
 import { WORLD_BASE } from "@/lib/data/local";
 import type { LocalRepository } from "@/lib/data/repository";
 import type { StoredAdventure } from "@/lib/data/adventures";
-import type { ActivityItem, Album, Memory, SectionSummary } from "@/lib/data/types";
+import type { ActivityItem, Album, Memory, Note, SectionSummary } from "@/lib/data/types";
 
 /**
  * Entirely fictional test data. The app itself starts empty; tests (unit and
@@ -238,7 +238,6 @@ const memories: Memory[] = [
 ];
 
 const otherSummaries: SectionSummary[] = [
-  { key: "notes", count: 1, blurb: "1 note waiting for you" },
   { key: "collections", count: 5, blurb: "5 collections growing" },
 ];
 
@@ -249,13 +248,17 @@ const otherActivity: ActivityItem[] = [
 /** What the browser stores for the fixture, for seeding localStorage in e2e tests. */
 export const fixtureState = { adventures, memories, albums };
 
-export function createFixtureRepository(storage?: StorageLike): LocalRepository {
+export function createFixtureRepository(
+  storage?: StorageLike,
+  notes: Note[] = [],
+): LocalRepository {
   return createMemoryRepository({
     mode: "local",
     ...WORLD_BASE,
     adventures,
     memories,
     albums,
+    notes,
     otherSummaries,
     otherActivity,
     storage,

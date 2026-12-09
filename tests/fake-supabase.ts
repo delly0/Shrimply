@@ -30,6 +30,8 @@ const DEFAULTS: Record<string, () => Row> = {
     sketch: null,
   }),
   terrariums: () => ({ name: null, shrimp_colors: {}, closed_at: null }),
+  notes: () => ({ opened_at: null }),
+  world_members: () => ({}),
 };
 
 /** A tiny in-memory stand-in for the parts of supabase-js the repository uses. */
@@ -40,6 +42,7 @@ export function createFakeSupabase() {
     memories: [],
     world_members: [],
     terrariums: [],
+    notes: [],
   };
   const files = new Map<string, Blob>();
   const handlers: (() => void)[] = [];
@@ -149,6 +152,11 @@ export function createFakeSupabase() {
     from: (table: string) => new Query(table),
     rpc: async (name: string, args: Record<string, unknown>): Promise<Result> => {
       if (name === "current_terrarium") return { data: openTank(args.w), error: null };
+      if (name === "open_note") {
+        const n = tables.notes.find((x) => x.id === args.note_id);
+        if (n && !n.opened_at) n.opened_at = new Date(Date.UTC(2026, 11, 9)).toISOString();
+        return { data: null, error: null };
+      }
       if (name === "close_terrarium") {
         const id = openTank(args.w);
         const tank = tables.terrariums.find((t) => t.id === id)!;

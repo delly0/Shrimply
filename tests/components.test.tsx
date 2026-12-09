@@ -12,6 +12,7 @@ import { SketchArt } from "@/components/memories/SketchArt";
 import { ShelfView } from "@/components/world/ShelfView";
 import { MemoriesView } from "@/components/memories/MemoriesView";
 import { AdventuresView } from "@/components/adventures/AdventuresView";
+import { NotesView } from "@/components/notes/NotesView";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Nav } from "@/components/Nav";
 import { emptyMemoryInput } from "@/lib/data/memories";
@@ -794,5 +795,71 @@ describe("MemoriesView", () => {
     } finally {
       search = "";
     }
+  });
+});
+
+describe("NotesView", () => {
+  const partnerNote = {
+    id: "n1",
+    body: "Left you the good biscuits",
+    authorId: "ben",
+    authorName: "Ben",
+    mine: false,
+    createdAt: "2026-12-08T09:00:00.000Z",
+    openedAt: null,
+  };
+
+  function renderNotes() {
+    const repo = createFixtureRepository(undefined, [partnerNote]);
+    render(
+      <RepositoryProvider repository={repo}>
+        <ToastProvider>
+          <NotesView />
+        </ToastProvider>
+      </RepositoryProvider>,
+    );
+    return repo;
+  }
+
+  it("keeps a partner's note folded until it is opened, and records that", async () => {
+    const repo = renderNotes();
+    expect(await screen.findByText(/From Ben/)).toBeInTheDocument();
+    expect(screen.queryByText("Left you the good biscuits")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: /Open the note from Ben/ }));
+    expect(await screen.findByText("Left you the good biscuits")).toBeInTheDocument();
+    await waitFor(async () => expect((await repo.listNotes())[0].openedAt).not.toBeNull());
+  });
+
+  it("writes a note, checks it first, and lets you take it back after a confirmation", async () => {
+    const user = userEvent.setup();
+    const repo = renderNotes();
+    await screen.findByText(/From Ben/);
+    await user.click(screen.getByRole("button", { name: "Tuck it away" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Write a few words first");
+
+    await user.type(screen.getByLabelText("Leave a note"), "Back by six");
+    await user.click(screen.getByRole("button", { name: "Tuck it away" }));
+    expect(await screen.findByText("Back by six")).toBeInTheDocument();
+    expect(screen.getByText(/From you/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Take back" }));
+    await user.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(screen.getByText("Back by six")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Take back" }));
+    await user.click(screen.getByRole("button", { name: "Yes, take it back" }));
+    await waitFor(async () => expect(await repo.listNotes()).toHaveLength(1));
+    expect(screen.queryByText("Back by six")).toBeNull();
+  });
+
+  it("says nothing is here, without pushing", async () => {
+    const repo = createFixtureRepository();
+    render(
+      <RepositoryProvider repository={repo}>
+        <ToastProvider>
+          <NotesView />
+        </ToastProvider>
+      </RepositoryProvider>,
+    );
+    expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument();
   });
 });

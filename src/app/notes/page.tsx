@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { SectionPlaceholder } from "@/components/ui/SectionPlaceholder";
+import { NotesView } from "@/components/notes/NotesView";
 
 export const metadata: Metadata = { title: "Little Notes" };
 
 export default function Page() {
-  return <SectionPlaceholder section="notes" />;
+  return <NotesView />;
 }

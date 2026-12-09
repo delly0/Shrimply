@@ -65,6 +65,7 @@ beforeAll(async () => {
     "0002_display_names.sql",
     "0003_keepsake_placement.sql",
     "0004_terrariums.sql",
+    "0007_notes.sql",
   ]) {
     await db.exec(readFileSync(join(__dirname, "../supabase/migrations", file), "utf8"));
   }
@@ -646,5 +647,101 @@ describe("idea lists", () => {
       (await old.query<{ list: string; category: string }>("select list, category from adventures"))
         .rows,
     ).toEqual([{ list: "date", category: "creative" }]);
+  });
+});
+
+describe("little notes", () => {
+  let world: string;
+  let carasWorld: string;
+  let noteId: string;
+  beforeAll(async () => {
+    world = (
+      await db.query<{ world_id: string }>(
+        "select world_id from world_members where user_id = $1",
+        [ALICE],
+      )
+    ).rows[0].world_id;
+    carasWorld = (
+      await db.query<{ world_id: string }>(
+        "select world_id from world_members where user_id = $1",
+        [CARA],
+      )
+    ).rows[0].world_id;
+  });
+
+  it("lets a member write a note, and both members read it", async () => {
+    noteId = (
+      await as<{ id: string }>(
+        ALICE,
+        "insert into notes (world_id, body) values ($1, 'Back soon x') returning id",
+        [world],
+      )
+    )[0].id;
+    expect(await as(BEN, "select body from notes where id = $1", [noteId])).toHaveLength(1);
+  });
+
+  it("keeps notes private to the world and refuses writing as someone else", async () => {
+    expect(await as(CARA, "select * from notes")).toHaveLength(0);
+    await expect(
+      as(CARA, "insert into notes (world_id, body) values ($1, 'hi')", [world]),
+    ).rejects.toThrow();
+    await expect(
+      as(BEN, "insert into notes (world_id, author_id, body) values ($1, $2, 'fake')", [
+        world,
+        ALICE,
+      ]),
+    ).rejects.toThrow();
+    await expect(
+      as(CARA, "insert into notes (world_id, body) values ($1, '')", [carasWorld]),
+    ).rejects.toThrow();
+    await expect(
+      as(ALICE, "insert into notes (world_id, body) values ($1, $2)", [world, "x".repeat(501)]),
+    ).rejects.toThrow();
+  });
+
+  it("cannot be edited directly, and only the partner can open one", async () => {
+    await as(ALICE, "update notes set body = 'changed' where id = $1", [noteId]);
+    await as(BEN, "update notes set opened_at = null, body = 'changed' where id = $1", [noteId]);
+    expect(
+      (await as<{ body: string }>(BEN, "select body from notes where id = $1", [noteId]))[0].body,
+    ).toBe("Back soon x");
+
+    await as(ALICE, "select open_note($1)", [noteId]);
+    expect(
+      (
+        await as<{ opened_at: string | null }>(ALICE, "select opened_at from notes where id = $1", [
+          noteId,
+        ])
+      )[0].opened_at,
+    ).toBeNull();
+    await as(CARA, "select open_note($1)", [noteId]);
+    expect(
+      (
+        await as<{ opened_at: string | null }>(BEN, "select opened_at from notes where id = $1", [
+          noteId,
+        ])
+      )[0].opened_at,
+    ).toBeNull();
+
+    await as(BEN, "select open_note($1)", [noteId]);
+    expect(
+      (
+        await as<{ opened_at: string | null }>(ALICE, "select opened_at from notes where id = $1", [
+          noteId,
+        ])
+      )[0].opened_at,
+    ).not.toBeNull();
+  });
+
+  it("lets only the author take a note back", async () => {
+    await as(BEN, "delete from notes where id = $1", [noteId]);
+    expect(await as(ALICE, "select 1 from notes where id = $1", [noteId])).toHaveLength(1);
+    await as(ALICE, "delete from notes where id = $1", [noteId]);
+    expect(await as(ALICE, "select 1 from notes where id = $1", [noteId])).toHaveLength(0);
+  });
+
+  it("runs twice without trouble", async () => {
+    const sql = readFileSync(join(__dirname, "../supabase/migrations/0007_notes.sql"), "utf8");
+    await db.exec(sql);
   });
 });
