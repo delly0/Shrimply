@@ -30,6 +30,7 @@ export function MemoriesView() {
   const memQ = useRepoQuery((r) => r.listMemories());
   const albQ = useRepoQuery((r) => r.listAlbums());
   const advQ = useRepoQuery((r) => r.listAdventures());
+  const collectionsQ = useRepoQuery((r) => r.listCollections());
   const memberQ = useRepoQuery((r) => r.listMembers());
 
   const [view, setView] = useState<View>("scrapbook");
@@ -393,6 +394,9 @@ export function MemoriesView() {
           album={albumById(openMemory.albumId)}
           adventure={adventureById(openMemory.adventureId)}
           keptBy={keptBy(openMemory)}
+          collections={(collectionsQ.data ?? [])
+            .filter((c) => c.items.some((i) => i.memoryId === openMemory.id))
+            .map((c) => c.name)}
           onClose={() => setOpenId(null)}
           onEdit={(m) => {
             setEditor({ mode: "edit", id: m.id, initial: memoryToInput(m) });

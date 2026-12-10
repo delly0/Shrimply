@@ -197,9 +197,12 @@ export interface CollectionInput {
 export interface CollectionItemInput {
   title: string;
   note: string;
+  /** A memory this item points to, if any. */
+  memoryId?: string | null;
 }
 
 export interface CollectionItem extends CollectionItemInput {
+  memoryId: string | null;
   id: string;
   collectionId: string;
   /** Display name of who added it, when known. */

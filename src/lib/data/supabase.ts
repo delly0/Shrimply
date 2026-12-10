@@ -405,13 +405,23 @@ export function createSupabaseRepository(
     },
 
     async addCollectionItem(collectionId, input) {
-      const value = validateItemInput(input);
+      const value = validateItemInput(
+        input,
+        (await memoryRows()).map((m) => m.id),
+      );
       if (!(await collectionRows()).some((c) => c.id === collectionId))
         throw new NotFoundError("Collection", collectionId);
       const [row] = await must<CollectionItemRow[]>(
         client
           .from("collection_items")
-          .insert({ world_id: worldId, collection_id: collectionId, added_by: userId, ...value })
+          .insert({
+            world_id: worldId,
+            collection_id: collectionId,
+            added_by: userId,
+            title: value.title,
+            note: value.note,
+            memory_id: value.memoryId,
+          })
           .select(),
       );
       notify();

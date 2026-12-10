@@ -7,6 +7,7 @@ import {
   validateCollectionInput,
   validateItemInput,
 } from "@/lib/data/collections";
+import { emptyMemoryInput } from "@/lib/data/memories";
 import { createSupabaseRepository } from "@/lib/data/supabase";
 import { createFakeSupabase } from "./fake-supabase";
 
@@ -27,7 +28,11 @@ describe("collection rules", () => {
   });
 
   it("needs an item title and keeps notes short", () => {
-    expect(validateItemInput({ title: " Rain ", note: "" })).toEqual({ title: "Rain", note: "" });
+    expect(validateItemInput({ title: " Rain ", note: "" })).toEqual({
+      title: "Rain",
+      note: "",
+      memoryId: null,
+    });
     expect(() => validateItemInput({ title: "", note: "" })).toThrow(ValidationError);
     expect(() => validateItemInput({ title: "a", note: "x".repeat(ITEM_NOTE_MAX + 1) })).toThrow();
   });
@@ -130,5 +135,51 @@ describe("collections in a shared world", () => {
     await alice.addCollectionItem(c.id, { title: "Two", note: "" });
     await alice.deleteCollection(c.id);
     expect(await ben.listCollections()).toEqual([]);
+  });
+});
+
+describe("linking a memory to a collection item", () => {
+  it("shows in a shared world, and unlinks when the memory is deleted", async () => {
+    const fake = createFakeSupabase();
+    const alice = createSupabaseRepository(fake.client, WORLD, "alice");
+    const mem = await alice.createMemory({ ...emptyMemoryInput("2026-12-06"), title: "Corner" });
+    const col = await alice.createCollection({ name: "Cafes", description: "" });
+    const item = await alice.addCollectionItem(col.id, {
+      title: "Corner",
+      note: "",
+      memoryId: mem.id,
+    });
+    expect(item.memoryId).toBe(mem.id);
+    expect((await alice.listCollections())[0].items[0].memoryId).toBe(mem.id);
+    await expect(
+      alice.addCollectionItem(col.id, { title: "Ghost", note: "", memoryId: "nope" }),
+    ).rejects.toThrow(ValidationError);
+    await alice.deleteMemory(mem.id);
+    expect((await alice.listCollections())[0].items[0].memoryId).toBeNull();
+  });
+
+  it("validates that the memory exists", () => {
+    expect(validateItemInput({ title: "x", note: "", memoryId: "m1" }, ["m1"]).memoryId).toBe("m1");
+    expect(validateItemInput({ title: "x", note: "" }, ["m1"]).memoryId).toBeNull();
+    expect(() => validateItemInput({ title: "x", note: "", memoryId: "gone" }, ["m1"])).toThrow(
+      /isn't here/,
+    );
+  });
+
+  it("keeps the link on this device and clears it when the memory is deleted", async () => {
+    const repo = createLocalRepository();
+    const mem = await repo.createMemory({ ...emptyMemoryInput("2026-12-06"), title: "Corner" });
+    const col = await repo.createCollection({ name: "Cafes", description: "" });
+    const item = await repo.addCollectionItem(col.id, {
+      title: "Corner",
+      note: "",
+      memoryId: mem.id,
+    });
+    expect(item.memoryId).toBe(mem.id);
+    await expect(
+      repo.addCollectionItem(col.id, { title: "Ghost", note: "", memoryId: "nope" }),
+    ).rejects.toThrow(ValidationError);
+    await repo.deleteMemory(mem.id);
+    expect((await repo.listCollections())[0].items[0].memoryId).toBeNull();
   });
 });

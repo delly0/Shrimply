@@ -67,6 +67,7 @@ beforeAll(async () => {
     "0004_terrariums.sql",
     "0007_notes.sql",
     "0008_collections.sql",
+    "0009_collection_memory_links.sql",
   ]) {
     await db.exec(readFileSync(join(__dirname, "../supabase/migrations", file), "utf8"));
   }
@@ -823,6 +824,85 @@ describe("collections", () => {
     ).toHaveLength(0);
     const sql = readFileSync(
       join(__dirname, "../supabase/migrations/0008_collections.sql"),
+      "utf8",
+    );
+    await db.exec(sql);
+  });
+});
+
+describe("collection item memory links", () => {
+  let world: string;
+  let carasWorld: string;
+  let col: string;
+  let mem: string;
+  let carasMem: string;
+  beforeAll(async () => {
+    // Re-running 0008 above restores its older function body; 0009 puts the memory check back.
+    await db.exec(
+      readFileSync(
+        join(__dirname, "../supabase/migrations/0009_collection_memory_links.sql"),
+        "utf8",
+      ),
+    );
+    const q = async (u: string) =>
+      (
+        await db.query<{ world_id: string }>(
+          "select world_id from world_members where user_id = $1",
+          [u],
+        )
+      ).rows[0].world_id;
+    world = await q(ALICE);
+    // A separate world with its own memory, made directly so nobody here belongs to it.
+    carasWorld = (
+      await db.query<{ id: string }>("insert into worlds (name) values ('Elsewhere') returning id")
+    ).rows[0].id;
+    col = (
+      await as<{ id: string }>(
+        ALICE,
+        "insert into collections (world_id, name) values ($1, 'Linked') returning id",
+        [world],
+      )
+    )[0].id;
+    mem = (
+      await as<{ id: string }>(
+        ALICE,
+        "insert into memories (world_id, title, date) values ($1, 'M', '2026-12-01') returning id",
+        [world],
+      )
+    )[0].id;
+    carasMem = (
+      await db.query<{ id: string }>(
+        "insert into memories (world_id, title, date) values ($1, 'Far', '2026-12-01') returning id",
+        [carasWorld],
+      )
+    ).rows[0].id;
+  });
+
+  it("links to a memory in the same world, never another world's", async () => {
+    await as(
+      BEN,
+      "insert into collection_items (world_id, collection_id, title, memory_id) values ($1, $2, 'ok', $3)",
+      [world, col, mem],
+    );
+    await expect(
+      as(
+        ALICE,
+        "insert into collection_items (world_id, collection_id, title, memory_id) values ($1, $2, 'bad', $3)",
+        [world, col, carasMem],
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("unlinks when the memory is deleted, and re-runs cleanly", async () => {
+    await as(ALICE, "delete from memories where id = $1", [mem]);
+    const rows = await as<{ memory_id: string | null }>(
+      ALICE,
+      "select memory_id from collection_items where collection_id = $1 and title = 'ok'",
+      [col],
+    );
+    expect(rows[0].memory_id).toBeNull();
+    const sql = readFileSync(
+      join(__dirname, "../supabase/migrations/0009_collection_memory_links.sql"),
       "utf8",
     );
     await db.exec(sql);

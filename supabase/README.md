@@ -53,6 +53,12 @@ from your partner stays folded until you open it.
 Paste everything in `supabase/migrations/0008_collections.sql` and click **Run**. It's safe to
 run more than once. Both of you can start collections and add to or tidy any of them.
 
+## 2h. Memory links in collections (ninth paste)
+
+Paste everything in `supabase/migrations/0009_collection_memory_links.sql` and click **Run**.
+It lets a collection item point at one of your memories. Deleting the memory just unlinks the
+item. If you ever re-run 0008, run 0009 again after it.
+
 ## 3. Check the sign-in settings
 
 In **Authentication**:

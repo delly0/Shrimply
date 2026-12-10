@@ -13,6 +13,8 @@ interface Props {
   album?: Album;
   adventure?: Adventure;
   keptBy?: string;
+  /** Names of the collections this memory is part of. */
+  collections?: string[];
   onClose: () => void;
   onEdit: (m: Memory) => void;
   onDelete: (m: Memory) => void;
@@ -23,6 +25,7 @@ export function MemoryDetail({
   album,
   adventure,
   keptBy,
+  collections = [],
   onClose,
   onEdit,
   onDelete,
@@ -87,6 +90,15 @@ export function MemoryDetail({
               </li>
             ))}
           </ul>
+        )}
+
+        {collections.length > 0 && (
+          <p className="text-sm">
+            In{" "}
+            <Link href="/collections" className="text-fern underline underline-offset-2">
+              {collections.join(", ")}
+            </Link>
+          </p>
         )}
 
         {adventure && (

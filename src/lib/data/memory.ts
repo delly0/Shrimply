@@ -292,7 +292,10 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
       const col = collections.find((c) => c.id === collectionId);
       if (!col) throw new NotFoundError("Collection", collectionId);
       const item = {
-        ...validateItemInput(input),
+        ...validateItemInput(
+          input,
+          memories.map((x) => x.id),
+        ),
         id: newId("item"),
         collectionId,
         addedBy: null,
@@ -466,6 +469,8 @@ export function createMemoryRepository(opts: MemoryRepositoryOptions): LocalRepo
     async deleteMemory(id) {
       findMemory(id);
       memories = memories.filter((m) => m.id !== id);
+      for (const col of collections)
+        for (const item of col.items) if (item.memoryId === id) item.memoryId = null;
       commit();
     },
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRepoQuery, useRepository } from "@/lib/data/client";
 import {
@@ -9,7 +10,7 @@ import {
   ITEM_TITLE_MAX,
 } from "@/lib/data/collections";
 import { ValidationError } from "@/lib/data/errors";
-import type { Collection } from "@/lib/data/types";
+import type { Collection, Memory } from "@/lib/data/types";
 import { Glass } from "@/components/ui/Glass";
 import { Field } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
@@ -21,6 +22,8 @@ export function CollectionsView() {
   const repo = useRepository();
   const toast = useToast();
   const colQ = useRepoQuery((r) => r.listCollections());
+  const memQ = useRepoQuery((r) => r.listMemories());
+  const memories = memQ.data ?? [];
   const collections = colQ.data ?? [];
 
   const [creating, setCreating] = useState(false);
@@ -82,7 +85,7 @@ export function CollectionsView() {
         <ul className="flex flex-col gap-4">
           {collections.map((c) => (
             <li key={c.id}>
-              <CollectionCard collection={c} onDelete={() => setDeleting(c)} />
+              <CollectionCard collection={c} memories={memories} onDelete={() => setDeleting(c)} />
             </li>
           ))}
         </ul>
@@ -145,23 +148,27 @@ export function CollectionsView() {
 
 function CollectionCard({
   collection: c,
+  memories,
   onDelete,
 }: {
   collection: Collection;
+  memories: Memory[];
   onDelete: () => void;
 }) {
   const repo = useRepository();
   const toast = useToast();
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
+  const [memoryId, setMemoryId] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
     try {
-      await repo.addCollectionItem(c.id, { title, note });
+      await repo.addCollectionItem(c.id, { title, note, memoryId: memoryId || null });
       setTitle("");
       setNote("");
+      setMemoryId("");
       setErrors({});
     } catch (err) {
       setErrors(
@@ -202,6 +209,16 @@ function CollectionCard({
               <div>
                 <p className="font-medium">{i.title}</p>
                 {i.note && <p className="text-forest/70 text-sm">{i.note}</p>}
+                {i.memoryId && memories.some((m) => m.id === i.memoryId) && (
+                  <p className="text-sm">
+                    <Link
+                      href={`/memories?open=${i.memoryId}`}
+                      className="text-fern underline underline-offset-2"
+                    >
+                      Memory: {memories.find((m) => m.id === i.memoryId)!.title}
+                    </Link>
+                  </p>
+                )}
                 {i.addedBy && <p className="text-forest/50 text-xs">added by {i.addedBy}</p>}
               </div>
               <button
@@ -240,6 +257,21 @@ function CollectionCard({
           />
           {errors.note && <p className="text-bark mt-1 text-xs font-medium">{errors.note}</p>}
         </div>
+        {memories.length > 0 && (
+          <select
+            aria-label={`Link a memory to ${c.name} (optional)`}
+            className={`${inputCls} sm:max-w-44`}
+            value={memoryId}
+            onChange={(e) => setMemoryId(e.target.value)}
+          >
+            <option value="">No memory</option>
+            {memories.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.title}
+              </option>
+            ))}
+          </select>
+        )}
         <button type="submit" className={btnGhost}>
           Add
         </button>

@@ -995,3 +995,26 @@ describe("Terrarium sky", () => {
     expect(el).toHaveAttribute("data-phase", "day");
   });
 });
+
+describe("memory links in collections", () => {
+  it("links a memory when adding, shows it as a link, and lists the collection on the memory", async () => {
+    const user = userEvent.setup();
+    const repo = createFixtureRepository();
+    const [mem] = await repo.listMemories();
+    render(
+      <RepositoryProvider repository={repo}>
+        <ToastProvider>
+          <CollectionsView />
+        </ToastProvider>
+      </RepositoryProvider>,
+    );
+    await repo.createCollection({ name: "Cafes", description: "" });
+    await user.type(await screen.findByLabelText("Add to Cafes"), "Corner");
+    await user.selectOptions(screen.getByLabelText(/Link a memory to Cafes/), mem.id);
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByRole("link", { name: `Memory: ${mem.title}` })).toHaveAttribute(
+      "href",
+      `/memories?open=${mem.id}`,
+    );
+  });
+});

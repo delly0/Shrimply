@@ -185,6 +185,7 @@ export interface CollectionItemRow {
   collection_id: string;
   title: string;
   note: string;
+  memory_id: string | null;
   added_by: string | null;
   created_at: string;
 }
@@ -198,6 +199,7 @@ export const toCollectionItem = (
   collectionId: r.collection_id,
   title: r.title,
   note: r.note,
+  memoryId: r.memory_id,
   addedBy: r.added_by
     ? (names.get(r.added_by) ?? (r.added_by === me ? "You" : "Your partner"))
     : null,

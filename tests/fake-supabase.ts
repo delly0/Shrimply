@@ -33,7 +33,7 @@ const DEFAULTS: Record<string, () => Row> = {
   notes: () => ({ opened_at: null }),
   world_members: () => ({}),
   collections: () => ({ description: "" }),
-  collection_items: () => ({ note: "", added_by: null }),
+  collection_items: () => ({ note: "", memory_id: null, added_by: null }),
 };
 
 /** A tiny in-memory stand-in for the parts of supabase-js the repository uses. */
@@ -144,6 +144,8 @@ export function createFakeSupabase() {
             : this.table === "albums"
               ? "album_id"
               : null;
+        if (this.table === "memories")
+          tables.collection_items.forEach((i) => ids.includes(i.memory_id) && (i.memory_id = null));
         if (link) tables.memories.forEach((m) => ids.includes(m[link]) && (m[link] = null));
         return { data: null, error: null };
       }

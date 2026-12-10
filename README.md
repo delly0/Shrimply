@@ -48,6 +48,8 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 **Milestone 15: install as an app.** A web app manifest, shrimp icons (including a maskable one, made by `node scripts/make-icons.mjs`) and an apple touch icon let you add Shrimply to your home screen. A tiny service worker (`public/sw.js`, production only) keeps the app's own built files and shows a friendly offline page. It never stores pages or data, and there are no push notifications. No SQL needed.
 
+**Milestone 16: memories in collections.** A collection item can point at one of your memories. The item links to it, and the memory's detail shows which collections it is in. Deleting a memory only unlinks the item. Run migration 0009 for shared worlds.
+
 **Milestone 8: drawings that move.** A drawing marked as a plant sways gently, an animal wanders slowly back and forth along the ground (turning at each end, and never past the glass), and an item stays put. Each one starts at a different point in its cycle. Everything holds still while you arrange, and when your device asks for reduced motion. No new SQL for this step.
 
 **Milestone 7: draw your own keepsake.** When you keep a memory you can pick a preset design or draw your own on a small pad (ten colours, three brushes, undo, clear). A drawing replaces the preset in the terrarium and stands in for the picture on the memory card when there's no photo. You mark it as an item, an animal or a plant; this decides how it moves. Drawings are validated in the app and again by the database (migration 0005).
