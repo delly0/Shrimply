@@ -46,6 +46,8 @@ A private, shared digital world for two: a living terrarium home screen with a t
 
 **Milestone 14: seasons and time of day.** The terrarium follows the real season and light on your device's clock: autumn leaves, spring petals, winter snow, and a dusky tint with soft fireflies at night. Seasons flip for the southern hemisphere, guessed from the device time zone. A closed terrarium on the shelf stays as it was the day it was closed, in daylight. Motion respects reduced-motion settings. No SQL needed.
 
+**Milestone 15: install as an app.** A web app manifest, shrimp icons (including a maskable one, made by `node scripts/make-icons.mjs`) and an apple touch icon let you add Shrimply to your home screen. A tiny service worker (`public/sw.js`, production only) keeps the app's own built files and shows a friendly offline page. It never stores pages or data, and there are no push notifications. No SQL needed.
+
 **Milestone 8: drawings that move.** A drawing marked as a plant sways gently, an animal wanders slowly back and forth along the ground (turning at each end, and never past the glass), and an item stays put. Each one starts at a different point in its cycle. Everything holds still while you arrange, and when your device asks for reduced motion. No new SQL for this step.
 
 **Milestone 7: draw your own keepsake.** When you keep a memory you can pick a preset design or draw your own on a small pad (ten colours, three brushes, undo, clear). A drawing replaces the preset in the terrarium and stands in for the picture on the memory card when there's no photo. You mark it as an item, an animal or a plant; this decides how it moves. Drawings are validated in the app and again by the database (migration 0005).
